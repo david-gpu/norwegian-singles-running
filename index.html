@@ -1081,6 +1081,12 @@
       svg.appendChild(plotGroup);
 
       const axisTicks = pdcSvgElement('g', { stroke: '#999999', 'stroke-width': 1 });
+      axisTicks.appendChild(pdcSvgElement('line', {
+        x1: plotLeft, x2: plotRight, y1: plotBottom, y2: plotBottom
+      }));
+      axisTicks.appendChild(pdcSvgElement('line', {
+        x1: plotLeft, x2: plotLeft, y1: plotTop, y2: plotBottom
+      }));
       PDC.xTicks.forEach(t => {
         axisTicks.appendChild(pdcSvgElement('line', {
           x1: xScale(t).toFixed(2), x2: xScale(t).toFixed(2),
