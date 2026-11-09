@@ -193,6 +193,12 @@
       font-weight: 700;
     }
 
+    .sdc-weather-note {
+      font-size: 0.8rem;
+      font-weight: 400;
+      color: #777777;
+    }
+
     .pdc-card {
       background-color: #ffffff;
       border: 1px solid #d8d8d8;
@@ -824,6 +830,16 @@
     // =====================================================================
     // SECTION 4 METHODOLOGY: SPEED DURATION CURVE (critical speed model)
     // =====================================================================
+    //   PERFECT-WEATHER ASSUMPTION: everything in this section is computed for
+    //   ideal, weather-free conditions. The ITT is fed in as its already
+    //   weather-adjusted ideal duration (idealTtSec from section 1), the TTE
+    //   and retention inputs describe the athlete rather than any race day,
+    //   and no weather (WBGT) or workout heat factor is ever applied here: the
+    //   workout-environment heat factor used in sections 2 and 3 deliberately
+    //   does NOT reach this section. The SDC and the training markers therefore
+    //   describe what the runner could do in perfect weather; there is no
+    //   separate hot-weather SDC.
+    //
     //   Plots speed (km/h) against duration on a log axis, in the spirit of
     //   WKO5 v2's Power Duration Curve. Two alpha-blended contribution curves
     //   are drawn on a white background, and their sum is the red stippled
