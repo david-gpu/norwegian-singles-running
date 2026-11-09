@@ -829,24 +829,23 @@
     //   are drawn on a white background, and their sum is the red stippled
     //   Speed Duration Curve (PDC).
     //
-    //   Aerobic contribution A(T):
-    //     A(T) = CS                                  for T <= TTE
-    //     A(T) = CS * (1 - (1-ret) * (x - xTTE) / (x120 - xTTE))  for T > TTE
+    //   Aerobic contribution Ae(T):
+    //     Ae(T) = CS                                               for T <= TTE
+    //     Ae(T) = CS * (1 - (1-ret) * (x - xTTE) / (x120 - xTTE))  for T > TTE
     //     where x = log10(T) and ret is the fraction of CS retained at 120 min.
     //     So the curve is flat at CS until TTE, then falls linearly in the
     //     semilog plot, never reaching zero (ret > 0).
     //
     //   Anaerobic contribution An(T):
-    //     An(T) = (D' / 1000) * 60 / T * fade(T)
-    //     where fade(T) = 1 - min(T / TTE, 1) is a hidden linear scaling that
-    //     reaches zero at TTE, so the total curve's derivative is continuous
-    //     across TTE.
+    //     An(T) = (D' / 1000) * 60 / T
+    //     where D' is the finite anaerobic distance capacity (the 1/T decay is
+    //     the critical-speed model's own fade; no extra taper is applied).
     //
-    //   PDC: P(T) = A(T) + An(T).
+    //   PDC: P(T) = Ae(T) + An(T).
     //
     //   CS is solved so that P(T0) equals the section-1 ITT speed V0, where T0
     //   is the weather-adjusted ITT duration. Because A(T) is linear in CS,
-    //   the solve is closed form: CS = (V0 - An(T0)) / (A(T0) / CS).
+    //   the solve is closed form: CS = (V0 - An(T0)) / (Ae(T0) / CS).
     //
     //   D' defaults to 150 m and TTE to 35 min (JSAMS 2022; see
     //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext).
@@ -880,18 +879,17 @@
       return 1 - (1 - retentionFraction) * fraction;
     }
 
-    function pdcAnaerobic(tMinutes, dPrimeMeters, tteMinutes) {
-      const fade = 1 - Math.min(tMinutes / tteMinutes, 1);
-      return (dPrimeMeters / 1000) * (60 / tMinutes) * fade;
+    function pdcAnaerobic(tMinutes, dPrimeMeters) {
+      return (dPrimeMeters / 1000) * (60 / tMinutes);
     }
 
     function pdcSpeedAt(tMinutes, cs, dPrimeMeters, tteMinutes, retentionFraction) {
       return cs * pdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) +
-             pdcAnaerobic(tMinutes, dPrimeMeters, tteMinutes);
+             pdcAnaerobic(tMinutes, dPrimeMeters);
     }
 
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, retentionFraction) {
-      const anaerobicAtAnchor = pdcAnaerobic(ttMinutes, dPrimeMeters, tteMinutes);
+      const anaerobicAtAnchor = pdcAnaerobic(ttMinutes, dPrimeMeters);
       const aerobicFactor = pdcAerobicFactor(ttMinutes, tteMinutes, retentionFraction);
       if (aerobicFactor <= 0) return 0;
       return (ttSpeed - anaerobicAtAnchor) / aerobicFactor;
@@ -996,7 +994,7 @@
       };
 
       const aerobicAt = t => cs * pdcAerobicFactor(t, inputs.tte, inputs.retention);
-      const totalAt = t => aerobicAt(t) + pdcAnaerobic(t, inputs.dPrime, inputs.tte);
+      const totalAt = t => aerobicAt(t) + pdcAnaerobic(t, inputs.dPrime);
 
       const plotGroup = pdcSvgElement('g', { 'clip-path': 'url(#pdcClip)' });
 
@@ -1174,7 +1172,7 @@
         const cursorSpeed = cursorFraction * PDC.maxSpeed;
 
         const aerobic = cs * pdcAerobicFactor(minutes, inputs.tte, inputs.retention);
-        const anaerobic = pdcAnaerobic(minutes, inputs.dPrime, inputs.tte);
+        const anaerobic = pdcAnaerobic(minutes, inputs.dPrime);
         const total = aerobic + anaerobic;
 
         const lineX = plotLeft + u * (plotRight - plotLeft);
