@@ -612,6 +612,11 @@
       r10min: 150
     };
 
+    // Rep lengths (minutes) shown as training-pace markers on the PDC. These
+    // are the interval durations themselves, not the race durations each rep
+    // type is pegged to in PACE_DURATIONS.
+    const REP_LENGTHS_MINUTES = { r45s: 0.75, r3min: 3, r6min: 6, r10min: 10 };
+
     const inputIds = [
       'ttDistance', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTemp', 'ttDew', 'ttSolar',
       'riegelExponent', 'woTemp', 'woDew', 'woSolar', 'units', 'outputStyle',
@@ -1068,8 +1073,8 @@
         plotGroup.appendChild(pdcSvgElement('polygon', {
           points: star.join(' '),
           fill: PDC.pdcMarker,
-          stroke: '#ffffff',
-          'stroke-width': 1
+          stroke: '#7f1d1d',
+          'stroke-width': 1.5
         }));
       }
 
@@ -1268,9 +1273,9 @@
 
       renderPDC(idealTtSec, ttDistance, {
         riegel: { distance: ttDistance, exponent: riegelExponent },
-        trainingPaces: Object.keys(PACE_DURATIONS).map(key => ({
-          minutes: PACE_DURATIONS[key],
-          velocityMPerMin: vdotVelocityForDuration(idealVdot, PACE_DURATIONS[key])
+        trainingPaces: Object.keys(REP_LENGTHS_MINUTES).map(key => ({
+          minutes: REP_LENGTHS_MINUTES[key],
+          velocityMPerMin: vdotVelocityForDuration(idealVdot, REP_LENGTHS_MINUTES[key])
         }))
       });
 
