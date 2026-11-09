@@ -1148,6 +1148,10 @@
         const u = Math.min(1, Math.max(0, (svgX - plotLeft) / (plotRight - plotLeft)));
         const minutes = Math.pow(10, lo + (hi - lo) * u);
 
+        const svgY = ((event.clientY - rect.top) / rect.height) * viewH;
+        const cursorFraction = Math.min(1, Math.max(0, (plotBottom - svgY) / (plotBottom - plotTop)));
+        const cursorSpeed = cursorFraction * PDC.maxSpeed;
+
         const aerobic = cs * pdcAerobicFactor(minutes, inputs.tte, inputs.retention);
         const anaerobic = pdcAnaerobic(minutes, inputs.dPrime, inputs.tte);
         const total = aerobic + anaerobic;
@@ -1160,6 +1164,7 @@
         const duration = `${secondsToMmSs(minutes * 60)} min`;
         tooltip.innerHTML =
           `<strong>${duration}</strong><br>` +
+          `Crosshair: ${cursorSpeed.toFixed(1)} km/h<br>` +
           `Speed: ${total.toFixed(1)} km/h<br>` +
           `Aerobic: ${aerobic.toFixed(1)}<br>` +
           `Anaerobic: ${anaerobic.toFixed(1)}`;
