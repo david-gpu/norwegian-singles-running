@@ -552,7 +552,7 @@
         </div>
         <div class="input-group no-margin">
           <label for="pdcRetention">2h Retention (%)</label>
-          <input type="number" id="pdcRetention" inputmode="numeric" step="1" min="1" max="100" value="90" oninput="recalculate()" onchange="roundInputToInt('pdcRetention'); recalculate()">
+          <input type="number" id="pdcRetention" inputmode="numeric" step="1" min="1" max="100" value="80" oninput="recalculate()" onchange="roundInputToInt('pdcRetention'); recalculate()">
         </div>
       </div>
       <div class="pdc-legend">
@@ -857,11 +857,14 @@
       anaerobicFill: '#c0c5e1',
       aerobicFill: '#cde6d1',
       pdcColor: '#c0392b',
+      pdcMarker: '#d32f2f',
+      trainingMarker: '#ffd400',
+      riegelColor: '#bbbbbb',
       xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120],
       yTicks: [0, 5, 10, 15, 20, 25]
     };
 
-    const PDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 90 };
+    const PDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 80 };
 
     function pdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) {
       if (tMinutes <= tteMinutes) return 1;
@@ -912,7 +915,7 @@
       return el;
     }
 
-    function renderPDC(ttSeconds, ttMeters) {
+    function renderPDC(ttSeconds, ttMeters, options = {}) {
       const plot = document.getElementById('pdcPlot');
       if (!plot) return;
       plot.innerHTML = '';
@@ -1015,6 +1018,61 @@
         'stroke-dasharray': '10 4'
       }));
 
+      if (options.riegel && options.riegel.exponent > 0) {
+        const { distance, exponent } = options.riegel;
+        let riegelLine = '';
+        let started = false;
+        samples.forEach(t => {
+          const velocity = riegelVelocityForDuration(distance, ttSeconds, t * 60, exponent);
+          if (!(velocity > 0)) return;
+          const speed = velocity * 60 / 1000;
+          if (speed > PDC.maxSpeed * 1.5) return;
+          riegelLine += `${started ? 'L' : 'M'}${xScale(t).toFixed(2)},${yScale(speed).toFixed(2)}`;
+          started = true;
+        });
+        if (started) {
+          plotGroup.appendChild(pdcSvgElement('path', {
+            d: riegelLine,
+            fill: 'none',
+            stroke: PDC.riegelColor,
+            'stroke-width': 1.5,
+            'stroke-dasharray': '1 4',
+            'stroke-linecap': 'round'
+          }));
+        }
+      }
+
+      (options.trainingPaces || []).forEach(marker => {
+        const inRange = marker.minutes >= PDC.minMinutes && marker.minutes <= PDC.maxMinutes;
+        const speed = marker.velocityMPerMin * 60 / 1000;
+        if (!inRange || !(speed > 0)) return;
+        plotGroup.appendChild(pdcSvgElement('circle', {
+          cx: xScale(marker.minutes).toFixed(2),
+          cy: yScale(speed).toFixed(2),
+          r: 5,
+          fill: PDC.trainingMarker,
+          stroke: '#8a7300',
+          'stroke-width': 1
+        }));
+      });
+
+      if (ttMinutes >= PDC.minMinutes && ttMinutes <= PDC.maxMinutes && ttSpeed <= PDC.maxSpeed) {
+        const cx = xScale(ttMinutes);
+        const cy = yScale(ttSpeed);
+        const star = [];
+        for (let i = 0; i < 10; i++) {
+          const radius = i % 2 === 0 ? 9 : 3.8;
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          star.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
+        }
+        plotGroup.appendChild(pdcSvgElement('polygon', {
+          points: star.join(' '),
+          fill: PDC.pdcMarker,
+          stroke: '#ffffff',
+          'stroke-width': 1
+        }));
+      }
+
       svg.appendChild(plotGroup);
 
       const labels = pdcSvgElement('g', {
@@ -1094,9 +1152,7 @@
         hoverLine.setAttribute('x2', lineX.toFixed(2));
         hoverLine.setAttribute('visibility', 'visible');
 
-        const duration = minutes >= 60
-          ? `${Math.floor(minutes / 60)}h ${String(Math.round(minutes % 60)).padStart(2, '0')}m`
-          : `${minutes.toFixed(1)} min`;
+        const duration = `${secondsToMmSs(minutes * 60)} min`;
         tooltip.innerHTML =
           `<strong>${duration}</strong><br>` +
           `Speed: ${total.toFixed(1)} km/h<br>` +
@@ -1210,7 +1266,13 @@
       document.getElementById('pred10k').textContent = formatRaceLine(time10kRiegel, 10000);
       document.getElementById('predHm').textContent = formatRaceLine(timeHmRiegel, 21097.5);
 
-      renderPDC(idealTtSec, ttDistance);
+      renderPDC(idealTtSec, ttDistance, {
+        riegel: { distance: ttDistance, exponent: riegelExponent },
+        trainingPaces: Object.keys(PACE_DURATIONS).map(key => ({
+          minutes: PACE_DURATIONS[key],
+          velocityMPerMin: vdotVelocityForDuration(idealVdot, PACE_DURATIONS[key])
+        }))
+      });
 
       saveState();
     }
