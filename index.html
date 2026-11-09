@@ -1080,6 +1080,21 @@
 
       svg.appendChild(plotGroup);
 
+      const axisTicks = pdcSvgElement('g', { stroke: '#999999', 'stroke-width': 1 });
+      PDC.xTicks.forEach(t => {
+        axisTicks.appendChild(pdcSvgElement('line', {
+          x1: xScale(t).toFixed(2), x2: xScale(t).toFixed(2),
+          y1: plotBottom, y2: plotBottom + 5
+        }));
+      });
+      PDC.yTicks.forEach(v => {
+        axisTicks.appendChild(pdcSvgElement('line', {
+          x1: plotLeft - 5, x2: plotLeft,
+          y1: yScale(v).toFixed(2), y2: yScale(v).toFixed(2)
+        }));
+      });
+      svg.appendChild(axisTicks);
+
       const labels = pdcSvgElement('g', {
         fill: '#555555',
         'font-size': '12',
@@ -1089,7 +1104,7 @@
       PDC.xTicks.forEach(t => {
         const text = pdcSvgElement('text', {
           x: xScale(t).toFixed(2),
-          y: plotBottom + 18,
+          y: plotBottom + 20,
           'text-anchor': 'middle'
         });
         text.textContent = `${t}`;
@@ -1098,7 +1113,7 @@
 
       PDC.yTicks.forEach(v => {
         const text = pdcSvgElement('text', {
-          x: plotLeft - 8,
+          x: plotLeft - 10,
           y: (yScale(v) + 4).toFixed(2),
           'text-anchor': 'end'
         });
