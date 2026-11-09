@@ -1275,7 +1275,7 @@
         riegel: { distance: ttDistance, exponent: riegelExponent },
         trainingPaces: Object.keys(REP_LENGTHS_MINUTES).map(key => ({
           minutes: REP_LENGTHS_MINUTES[key],
-          velocityMPerMin: vdotVelocityForDuration(idealVdot, REP_LENGTHS_MINUTES[key])
+          velocityMPerMin: vdotVelocityForDuration(idealVdot, PACE_DURATIONS[key])
         }))
       });
 
