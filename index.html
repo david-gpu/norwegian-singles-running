@@ -881,10 +881,10 @@
     //   speeds (the lower speed crosses furthest right, so that crossing sets
     //   the x), which places it to the right of the curve at those heights.
     //
-    //   The yellow "2" arrow: an upward arrow. Its shaft spans the durations
-    //   from TTE-20:00 (left edge) to TTE-15:00 (right edge), its base sits at
-    //   95% of the curve speed at TTE-17:30, and the shaft is square: as tall
-    //   as it is wide. The head is drawn above the shaft.
+    //   The yellow "2" arrow: a right-pointing arrow. Its shaft runs from
+    //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
+    //   95% of FTP and its top at 105% of FTP (FTP being the aerobic plateau
+    //   speed CS, not the SDC at any duration), and its tip reaches 1.5 * TTE.
 
     const SDC = {
       minMinutes: 2,
@@ -904,11 +904,11 @@
       arrowHeadFraction: 0.28,
       arrow2Label: '2',
       arrow2BaseFraction: 0.95,
+      arrow2TopFraction: 1.05,
       arrow2CenterOffsetMinutes: 17.5,
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
-      arrow2HeadLengthRatio: 0.55,
-      arrow2HeadHalfWidthRatio: 1.9,
+      arrow2TipMultiplier: 1.5,
       xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120],
       yTicks: [0, 5, 10, 15, 20, 25]
     };
@@ -1128,57 +1128,50 @@
 
       if ([arrow2CenterMinutes, arrow2LeftDur, arrow2RightDur]
         .every(t => t >= SDC.minMinutes && t <= SDC.maxMinutes)) {
-        const arrow2BaseSpeed = SDC.arrow2BaseFraction * sdcSpeedAt(
-          arrow2CenterMinutes, cs, inputs.dPrime, inputs.tte, inputs.retention
-        );
+        const arrow2BaseSpeed = SDC.arrow2BaseFraction * cs;
+        const arrow2TopSpeed = SDC.arrow2TopFraction * cs;
 
-        if (arrow2BaseSpeed < SDC.maxSpeed) {
-          const xLeft = xScale(arrow2RightDur);
-          const xRight = xScale(arrow2LeftDur);
-          const shaftWidth = xRight - xLeft;
+        const xLeft = xScale(arrow2RightDur);
+        const xRight = xScale(arrow2LeftDur);
+        const tipX = xScale(inputs.tte * SDC.arrow2TipMultiplier);
+        const yBottom = Math.max(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
+        const yTop = Math.min(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
 
-          if (shaftWidth >= 8) {
-            const cx = (xLeft + xRight) / 2;
-            const baseY = yScale(arrow2BaseSpeed);
-            const shaftHeight = shaftWidth;
-            const headLength = shaftWidth * SDC.arrow2HeadLengthRatio;
-            const shaftTopY = baseY - shaftHeight;
-            const tipY = shaftTopY - headLength;
-            const halfHead = Math.min((shaftWidth / 2) * SDC.arrow2HeadHalfWidthRatio, shaftWidth * 0.75);
+        if (yBottom > yTop) {
+          const yMid = (yTop + yBottom) / 2;
+          const halfShaft = (yBottom - yTop) / 2;
+          const halfHead = halfShaft * 1.9;
 
-            if (tipY >= plotTop) {
-              const arrow2Points = [
-                `${cx.toFixed(2)},${tipY.toFixed(2)}`,
-                `${(cx + halfHead).toFixed(2)},${shaftTopY.toFixed(2)}`,
-                `${xRight.toFixed(2)},${shaftTopY.toFixed(2)}`,
-                `${xRight.toFixed(2)},${baseY.toFixed(2)}`,
-                `${xLeft.toFixed(2)},${baseY.toFixed(2)}`,
-                `${xLeft.toFixed(2)},${shaftTopY.toFixed(2)}`,
-                `${(cx - halfHead).toFixed(2)},${shaftTopY.toFixed(2)}`
-              ].join(' ');
+          const arrow2Points = [
+            `${xLeft.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+            `${xRight.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+            `${xRight.toFixed(2)},${(yMid - halfHead).toFixed(2)}`,
+            `${tipX.toFixed(2)},${yMid.toFixed(2)}`,
+            `${xRight.toFixed(2)},${(yMid + halfHead).toFixed(2)}`,
+            `${xRight.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`,
+            `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
+          ].join(' ');
 
-              plotGroup.appendChild(sdcSvgElement('polygon', {
-                points: arrow2Points,
-                fill: SDC.arrowFill,
-                stroke: SDC.arrowStroke,
-                'stroke-width': 1,
-                'stroke-linejoin': 'round'
-              }));
+          plotGroup.appendChild(sdcSvgElement('polygon', {
+            points: arrow2Points,
+            fill: SDC.arrowFill,
+            stroke: SDC.arrowStroke,
+            'stroke-width': 1,
+            'stroke-linejoin': 'round'
+          }));
 
-              const two = sdcSvgElement('text', {
-                x: cx.toFixed(2),
-                y: ((baseY + shaftTopY) / 2).toFixed(2),
-                'text-anchor': 'middle',
-                'dominant-baseline': 'central',
-                'font-size': Math.min(48, Math.max(10, (shaftWidth / 2) * 1.9)).toFixed(2),
-                'font-weight': '700',
-                'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                fill: '#ffffff'
-              });
-              two.textContent = SDC.arrow2Label;
-              arrowLabels.push(two);
-            }
-          }
+          const two = sdcSvgElement('text', {
+            x: ((xLeft + xRight) / 2).toFixed(2),
+            y: yMid.toFixed(2),
+            'text-anchor': 'middle',
+            'dominant-baseline': 'central',
+            'font-size': Math.min(48, Math.max(10, halfShaft * 1.9)).toFixed(2),
+            'font-weight': '700',
+            'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+            fill: '#ffffff'
+          });
+          two.textContent = SDC.arrow2Label;
+          arrowLabels.push(two);
         }
       }
 
