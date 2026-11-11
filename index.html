@@ -1027,6 +1027,7 @@
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
       trainingCircleRadius: 5,
+      bandBlurRadius: (5 * 2) / 3,
       trainingCircleMinRatio: 1.001,
       xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
       yTicks: [0, 5, 10, 15, 20, 25]
@@ -1307,6 +1308,25 @@
       }));
       defs.appendChild(clip);
 
+      // The band's edges are feathered by narrowing the band at both edges by
+      // two thirds of the training circle radius and blurring the result
+      // vertically by the same amount. The Gaussian's spread then carries the
+      // colour back out to the curve and down to the gray slab, so each edge
+      // fades over roughly that inset.
+      const bandBlur = sdcSvgElement('filter', {
+        id: 'sdcBandBlur',
+        filterUnits: 'userSpaceOnUse',
+        x: plotLeft - 4 * SDC.bandBlurRadius,
+        y: plotTop - 4 * SDC.bandBlurRadius,
+        width: (plotRight - plotLeft) + 8 * SDC.bandBlurRadius,
+        height: (plotBottom - plotTop) + 8 * SDC.bandBlurRadius,
+        'color-interpolation-filters': 'sRGB'
+      });
+      bandBlur.appendChild(sdcSvgElement('feGaussianBlur', {
+        stdDeviation: `0 ${SDC.bandBlurRadius}`
+      }));
+      defs.appendChild(bandBlur);
+
       svg.appendChild(defs);
 
       const samples = [];
@@ -1364,9 +1384,16 @@
       // it hugs the curve over the gray.
       const trainingShift = (1 - SDC_ZONE.trainingTopFraction) * totalAt(inputs.tte);
       const trainingCeilingAt = t => Math.max(0, totalAt(t) - trainingShift);
+      // The colour band is narrowed at both edges before the blur, so the
+      // Gaussian's spread brings the feathers back to the curve and the gray
+      // slab. Arrows, circles and the curve are drawn later and stay crisp.
+      const bandInset = SDC.bandBlurRadius / (plotBottom - plotTop) * SDC.maxSpeed;
+      const bandInnerCeilingAt = t => trainingCeilingAt(t) + bandInset;
+      const bandInnerTopAt = t => Math.max(bandInnerCeilingAt(t), totalAt(t) - bandInset);
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(trainingCeilingAt, totalAt),
-        fill: 'url(#sdcZoneGradient)'
+        d: bandPath(bandInnerCeilingAt, bandInnerTopAt),
+        fill: 'url(#sdcZoneGradient)',
+        filter: 'url(#sdcBandBlur)'
       }));
 
       const arrowGroup = sdcSvgElement('g', {});
