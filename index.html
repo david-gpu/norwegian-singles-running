@@ -299,6 +299,16 @@
       white-space: nowrap;
     }
 
+    .sdc-tooltip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sdc-tooltip-value {
+      text-align: right;
+    }
+
     .sdc-circle {
       cursor: pointer;
     }
@@ -976,13 +986,13 @@
     //   of the WKO5 model. Its geometry is fully specified and independent of
     //   the decay value:
     //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
-    //       the plotted 2-180 min domain.
+    //       the plotted 3-180 min domain.
     //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
     //       well defined: the shaft's bottom sits at 85% of that speed and its
     //       top at 94%.
     //   The arrow is NOT positioned by searching for where the curve crosses
     //   85%/94% of SDC(TTE): that curve keeps extending towards zero past the
-    //   180 min plot cutoff, so those crossings can fall outside 2-180 min even
+    //   180 min plot cutoff, so those crossings can fall outside 3-180 min even
     //   though the arrow's own x and y anchors remain valid. The arrow is
     //   therefore drawn whenever its own geometry is valid (tip right of the
     //   shaft, positive y span), and never gated on a curve crossing.
@@ -999,7 +1009,7 @@
     //   anchored on presto, which sits at TTE: ratio = SDC_duration_at(presto
     //   speed) / TTE, which is always greater than 1. Every circle then takes
     //   SDC_duration_at(its speed) / ratio.
-    //   Circles outside the 2-180 min domain are clipped like the curve.
+    //   Circles outside the 3-180 min domain are clipped like the curve.
 
     //   The only place chart colours are declared. OKLCH anchors keep the
     //   volume ramp perceptually even (equal steps look like equal steps) and
@@ -1042,7 +1052,7 @@
     SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
 
     const SDC = {
-      minMinutes: 2,
+      minMinutes: 3,
       maxMinutes: 180,
       maxSpeed: 25,
       arrowLowFraction: 0.85,
@@ -1060,7 +1070,7 @@
       trainingCircleRadius: 5,
       bandBlurRadius: (5 * 2) / 3,
       trainingCircleMinRatio: 1.001,
-      xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
+      xTicks: [3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
       yTicks: [0, 5, 10, 15, 20, 25],
       yTicksImperial: [0, 3, 6, 9, 12, 15],
       paceTicksSecondsPerKm: [1200, 900, 720, 600, 480, 360, 300, 270, 240, 210, 180],
@@ -1500,7 +1510,7 @@
       // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
       // section 4 methodology comment above. It never searches for where the
       // curve crosses its y-anchors: the curve carries on towards zero past the
-      // 180 min plot cutoff, so such a crossing may fall outside 2-180 min even
+      // 180 min plot cutoff, so such a crossing may fall outside 3-180 min even
       // though the arrow itself is perfectly defined.
       if (showWko5Phases) {
         const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.decay);
@@ -1747,19 +1757,28 @@
       overlay.className = 'sdc-overlay';
       plot.appendChild(overlay);
 
-      const rateLabel = prefs.style === 'speed' ? 'Speed' : 'Pace';
-
-      //   Shared tooltip fill: the header duration, the primary readout in the
-      //   selected style and unit, then the crosshair and the model's two
-      //   contributions as speeds in the selected unit.
-      const showTip = (minutes, crosshairSpeed, total, aerobic, anaerobic) => {
+      //   Shared tooltip fill: time, the cursor's speed, and the SDC's speed at
+      //   that time. Every row uses the same styling; values follow the
+      //   selected style and unit.
+      const showTip = (minutes, crosshairSpeed, total) => {
         const duration = `${secondsToMmSs(minutes * 60)} min`;
-        tooltip.innerHTML =
-          `<strong>${duration}</strong><br>` +
-          `Crosshair: ${formatSdcRate(crosshairSpeed, prefs)}<br>` +
-          `${rateLabel}: ${formatSdcRate(total, prefs)}<br>` +
-          `Aerobic: ${formatSdcSpeed(aerobic, prefs.units)}<br>` +
-          `Anaerobic: ${formatSdcSpeed(anaerobic, prefs.units)}`;
+        tooltip.textContent = '';
+        [
+          ['Time', duration],
+          ['Speed', formatSdcRate(crosshairSpeed, prefs)],
+          ['Speed @ SDC', formatSdcRate(total, prefs)]
+        ].forEach(([label, value]) => {
+          const row = document.createElement('div');
+          row.className = 'sdc-tooltip-row';
+          const labelEl = document.createElement('span');
+          labelEl.textContent = label;
+          const valueEl = document.createElement('span');
+          valueEl.className = 'sdc-tooltip-value';
+          valueEl.textContent = value;
+          row.appendChild(labelEl);
+          row.appendChild(valueEl);
+          tooltip.appendChild(row);
+        });
         tooltip.style.visibility = 'visible';
       };
 
@@ -1792,7 +1811,7 @@
         hoverLine.setAttribute('x2', lineX.toFixed(2));
         hoverLine.setAttribute('visibility', 'visible');
 
-        showTip(minutes, cursorSpeed, total, aerobic, anaerobic);
+        showTip(minutes, cursorSpeed, total);
 
         const plotRect = plot.getBoundingClientRect();
         placeTip(event.clientX - plotRect.left, event.clientY - plotRect.top);
@@ -1810,7 +1829,7 @@
 
           const aerobic = cs * sdcAerobicFactor(phase.duration, inputs.tte, inputs.decay);
           const anaerobic = sdcAnaerobic(phase.duration, inputs.dPrime);
-          showTip(phase.duration, phase.speed, aerobic + anaerobic, aerobic, anaerobic);
+          showTip(phase.duration, phase.speed, aerobic + anaerobic);
 
           const plotRect = plot.getBoundingClientRect();
           const cx = (circleX / viewW) * plotRect.width;
