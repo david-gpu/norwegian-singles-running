@@ -854,7 +854,8 @@
     //   Aerobic contribution Ae(T):
     //     Ae(T) = CS                                               for T <= TTE
     //     Ae(T) = CS * (1 - (1-ret) * (x - xTTE) / (x120 - xTTE))  for T > TTE
-    //     where x = log10(T) and ret is the fraction of CS retained at 120 min.
+    //     where x = log10(T), x120 = log10(120) and ret is the fraction of CS
+    //     retained at 120 min.
     //     So the curve is flat at CS until TTE, then falls linearly in the
     //     semilog plot, never reaching zero (ret > 0).
     //
@@ -885,13 +886,13 @@
     //   of the WKO5 model. Its geometry is fully specified and independent of
     //   the retention value:
     //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
-    //       the plotted 2-120 min domain.
+    //       the plotted 2-180 min domain.
     //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
     //       well defined: the shaft's bottom sits at 85% of that speed and its
     //       top at 94%.
     //   The arrow is NOT positioned by searching for where the curve crosses
     //   85%/94% of SDC(TTE): that curve keeps extending towards zero past the
-    //   120 min plot cutoff, so those crossings can fall outside 2-120 min even
+    //   180 min plot cutoff, so those crossings can fall outside 2-180 min even
     //   though the arrow's own x and y anchors remain valid. The arrow is
     //   therefore drawn whenever its own geometry is valid (tip right of the
     //   shaft, positive y span), and never gated on a curve crossing.
@@ -903,7 +904,8 @@
 
     const SDC = {
       minMinutes: 2,
-      maxMinutes: 120,
+      maxMinutes: 180,
+      retentionMinutes: 120,
       maxSpeed: 25,
       anaerobicFill: '#c0c5e1',
       aerobicFill: '#cde6d1',
@@ -924,7 +926,7 @@
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
-      xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120],
+      xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
       yTicks: [0, 5, 10, 15, 20, 25]
     };
 
@@ -940,8 +942,8 @@
       if (tMinutes <= tteMinutes) return 1;
       const x = Math.log10(tMinutes);
       const xTte = Math.log10(tteMinutes);
-      const xMax = Math.log10(SDC.maxMinutes);
-      const fraction = (x - xTte) / (xMax - xTte);
+      const x120 = Math.log10(SDC.retentionMinutes);
+      const fraction = (x - xTte) / (x120 - xTte);
       return 1 - (1 - retentionFraction) * fraction;
     }
 
@@ -994,7 +996,7 @@
       const ttSpeed = (ttMeters / 1000) / (ttSeconds / 3600);
 
       if (!(ttMinutes > 0) || !(ttSpeed > 0) || !(inputs.tte > 0) || inputs.tte >= SDC.maxMinutes) {
-        plot.innerHTML = '<div class="sdc-empty">Enter a valid time trial, and a TTE under 120 minutes.</div>';
+        plot.innerHTML = '<div class="sdc-empty">Enter a valid time trial, and a TTE under 180 minutes.</div>';
         return;
       }
 
@@ -1073,7 +1075,7 @@
       // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
       // section 4 methodology comment above. It never searches for where the
       // curve crosses its y-anchors: the curve carries on towards zero past the
-      // 120 min plot cutoff, so such a crossing may fall outside 2-120 min even
+      // 180 min plot cutoff, so such a crossing may fall outside 2-180 min even
       // though the arrow itself is perfectly defined.
       if (showWko5Phases) {
         const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.retention);
@@ -1183,7 +1185,7 @@
       }
 
       // The phase circles are always drawn. They stay inside the clip group,
-      // so one anchored past 120 min is cut off at the right edge rather than
+      // so one anchored past 180 min is cut off at the right edge rather than
       // hidden (see the section 4 methodology comment above).
       SDC_PHASES.forEach(phase => {
         plotGroup.appendChild(sdcSvgElement('circle', {
