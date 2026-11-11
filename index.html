@@ -877,14 +877,6 @@
     //   drawn plain at its target tone: #cde6d1 aerobic (green, bottom) and
     //   #c0c5e1 anaerobic (blue, stacked on top).
     //
-    //   PHASE CIRCLES: three yellow circles mark the extensive and intensive
-    //   phases relative to CS and TTE. They have no text label:
-    //     presto  at (TTE,       0.95 * CS)
-    //     vivace  at (1.1 * TTE, 0.90 * CS)
-    //     allegro at (1.2 * TTE, 0.85 * CS)
-    //   The circles are clipped by the plot like the curve, so one anchored
-    //   past 120 min is cut off at the right edge rather than hidden.
-    //
     //   OPTIONAL WKO5 ARROWS: the two yellow numbered arrows are drawn only
     //   when the "View WKO5 extensive (1), and intensive (2) phases" toggle is
     //   checked; it is off by default.
@@ -939,9 +931,9 @@
     const SDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 60 };
 
     const SDC_PHASES = [
-      { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95 },
-      { name: 'vivace',  durationFactor: 1.15, speedFactor: 0.91 },
-      { name: 'allegro', durationFactor: 1.30, speedFactor: 0.87 }
+      { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
+      { name: 'vivace',  durationFactor: 1.15, speedFactor: 0.91, fill: '#ffa500', stroke: '#a82d00' },
+      { name: 'allegro', durationFactor: 1.30, speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
     ];
 
     function sdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) {
@@ -1198,8 +1190,8 @@
           cx: xScale(inputs.tte * phase.durationFactor).toFixed(2),
           cy: yScale(Math.min(cs * phase.speedFactor, SDC.maxSpeed)).toFixed(2),
           r: 5,
-          fill: SDC.trainingMarker,
-          stroke: '#8a7300',
+          fill: phase.fill,
+          stroke: phase.stroke,
           'stroke-width': 1
         }));
       });
