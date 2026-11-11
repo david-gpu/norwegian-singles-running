@@ -299,6 +299,10 @@
       white-space: nowrap;
     }
 
+    .sdc-circle {
+      cursor: pointer;
+    }
+
     .sdc-empty {
       padding: 24px 4px;
       font-size: 0.8rem;
@@ -635,8 +639,9 @@
     // GLOBAL SETTINGS
     // =====================================================================
     //   Units (metric / imperial) and Output Style (pace / speed) apply to
-    //   every rate shown in sections 2 and 3. They do not affect cached
-    //   inputs: the ITT distance stays in meters regardless of units.
+    //   every rate shown in sections 2, 3 and 4, including the section 4 y
+    //   axis and tooltips. They do not affect cached inputs: the ITT distance
+    //   stays in meters and D' stays in meters regardless of units.
 
     // =====================================================================
     // SECTION 2 METHODOLOGY: JACK DANIELS' VDOT SUB-THRESHOLD PACES
@@ -849,6 +854,29 @@
       return `${secondsToMmSs(totalSeconds / (distanceMeters / metersPerUnit))} /${unitLabel(units)}`;
     }
 
+    //   Section 4 works in km/h internally; these two helpers only change the
+    //   values shown to the user, never the model.
+    function sdcKmhToUserSpeed(kmh, units) {
+      return units === 'imperial' ? kmh / (METERS_PER_MILE / 1000) : kmh;
+    }
+
+    function formatSdcSpeed(kmh, units) {
+      if (!isFinite(kmh) || kmh <= 0) return `--.- ${speedLabel(units)}`;
+      return `${sdcKmhToUserSpeed(kmh, units).toFixed(1)} ${speedLabel(units)}`;
+    }
+
+    function formatSdcRate(kmh, prefs) {
+      const { units, style } = prefs;
+      if (!isFinite(kmh) || kmh <= 0) {
+        return style === 'speed' ? formatSdcSpeed(NaN, units) : `--:-- /${unitLabel(units)}`;
+      }
+      if (style === 'speed') return formatSdcSpeed(kmh, units);
+      const secondsPer = units === 'imperial'
+        ? (3600 / sdcKmhToUserSpeed(kmh, units))
+        : 3600 / kmh;
+      return `${secondsToMmSs(secondsPer)} /${unitLabel(units)}`;
+    }
+
     function formatRaceLine(totalSeconds, distanceMeters) {
       return `${formatTime(totalSeconds)} (${formatRateFromTime(totalSeconds, distanceMeters)})`;
     }
@@ -880,9 +908,14 @@
     //   describe what the runner could do in perfect weather; there is no
     //   separate hot-weather SDC.
     //
-    //   Plots speed (km/h) against duration on a log axis, in the spirit of
-    //   WKO5 v2's Power Duration Curve. The area under the curve is painted by
-    //   duration, and the sum of the two contributions is the SDC itself.
+    //   Plots the SDC against duration on a log axis, in the spirit of WKO5
+    //   v2's Power Duration Curve. The model is evaluated in km/h; only the
+    //   presentation follows the global settings: speed style labels the y
+    //   axis in km/h or mph, pace style keeps the same axis positions but
+    //   labels them with round paces (fastest at the top), and the tooltip
+    //   reports the rate in the selected style and unit. The area under the
+    //   curve is painted by duration, and the sum of the two contributions is
+    //   the SDC itself.
     //
     //   Aerobic contribution Ae(T):
     //     Ae(T) = CS                                       for T <= TTE
@@ -1028,7 +1061,11 @@
       bandBlurRadius: (5 * 2) / 3,
       trainingCircleMinRatio: 1.001,
       xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
-      yTicks: [0, 5, 10, 15, 20, 25]
+      yTicks: [0, 5, 10, 15, 20, 25],
+      yTicksImperial: [0, 3, 6, 9, 12, 15],
+      paceTicksSecondsPerKm: [1200, 900, 720, 600, 480, 360, 300, 270, 240, 210, 180],
+      paceTicksSecondsPerMile: [2400, 1800, 1500, 1260, 1080, 900, 810, 720, 660, 600, 540, 480, 420, 380, 340, 305, 275, 250, 225, 205, 185],
+      paceTickMinGapPx: 18
     };
 
     const SDC_DEFAULTS = { dPrime: 150, tte: 35, decay: 20 };
@@ -1080,6 +1117,53 @@
         else hi = mid;
       }
       return (lo + hi) / 2;
+    }
+
+    //   The y axis a given Units / Output Style combination shows. Speed style
+    //   keeps the numeric axis (km/h or mph); pace style keeps the same axis
+    //   positions but labels them with round paces, fastest at the top.
+    function sdcYAxis(prefs, yScale) {
+      const { units, style } = prefs;
+      if (style === 'speed') {
+        const ticks = units === 'imperial'
+          ? SDC.yTicksImperial.map(mph => ({ speed: mph * (METERS_PER_MILE / 1000), label: `${mph}` }))
+          : SDC.yTicks.map(kmh => ({ speed: kmh, label: `${kmh}` }));
+        return { ticks, title: `Speed (${speedLabel(units)})` };
+      }
+
+      const speedMax = SDC.maxSpeed;
+      const speedMin = 0;
+      const kmPerUnit = units === 'imperial' ? METERS_PER_MILE / 1000 : 1;
+      const paceTicks = units === 'imperial'
+        ? SDC.paceTicksSecondsPerMile
+        : SDC.paceTicksSecondsPerKm;
+
+      let paces = paceTicks
+        .filter(pace => pace >= (3600 / speedMax) && pace <= (3600 / speedMin || Infinity));
+      if (paces.length < 2) {
+        paces = [];
+        for (let i = 0; i <= 5; i++) {
+          const speed = speedMin + ((speedMax - speedMin) * i) / 5;
+          paces.push(Math.round((3600 / (speed * kmPerUnit)) / 5) * 5);
+        }
+      }
+
+      const ticks = paces
+        .map(pace => ({ speed: (3600 / pace) * kmPerUnit, label: secondsToMmSs(pace) }))
+        .sort((a, b) => b.speed - a.speed);
+
+      const kept = [];
+      ticks.forEach(tick => {
+        const y = yScale(tick.speed);
+        if (kept.every(other => Math.abs(other.y - y) >= SDC.paceTickMinGapPx)) {
+          kept.push({ ...tick, y });
+        }
+      });
+
+      return {
+        ticks: kept.map(({ speed, label }) => ({ speed, label })),
+        title: `Pace (/${unitLabel(units)})`
+      };
     }
 
     //   OKLCH -> sRGB conversion, so the band gradient is blended in a
@@ -1295,6 +1379,11 @@
 
       const xScale = minutes => plotLeft + sdcX(minutes) * (plotRight - plotLeft);
       const yScale = speed => plotBottom - (Math.min(speed, SDC.maxSpeed) / SDC.maxSpeed) * (plotBottom - plotTop);
+
+      // Units and Output Style only change what the user is shown: the curve,
+      // bands and markers are always laid out from the same km/h model.
+      const prefs = getUnitPrefs();
+      const yAxis = sdcYAxis(prefs, yScale);
 
       const svg = sdcSvgElement('svg', { viewBox: `0 0 ${viewW} ${viewH}`, preserveAspectRatio: 'xMidYMid meet' });
 
@@ -1524,15 +1613,18 @@
       const circleRadius = SDC.trainingCircleRadius;
       const phaseSpeeds = circleDurations.map(d => d.speed);
 
-      circleDurations.forEach((phase, i) => {
-        circleGroup.appendChild(sdcSvgElement('circle', {
+      const circleEls = circleDurations.map((phase, i) => {
+        const circle = sdcSvgElement('circle', {
           cx: xScale(phase.duration).toFixed(2),
           cy: yScale(phaseSpeeds[i]).toFixed(2),
           r: circleRadius,
           fill: 'none',
           stroke: sdcColorToHex(SDC_ZONE.circleOutline),
-          'stroke-width': 1.5
-        }));
+          'stroke-width': 1.5,
+          class: 'sdc-circle'
+        });
+        circleGroup.appendChild(circle);
+        return circle;
       });
 
       let starPoints = null;
@@ -1578,10 +1670,10 @@
           y1: plotBottom, y2: plotBottom + 5
         }));
       });
-      SDC.yTicks.forEach(v => {
+      yAxis.ticks.forEach(tick => {
         axisTicks.appendChild(sdcSvgElement('line', {
           x1: plotLeft - 5, x2: plotLeft,
-          y1: yScale(v).toFixed(2), y2: yScale(v).toFixed(2)
+          y1: yScale(tick.speed).toFixed(2), y2: yScale(tick.speed).toFixed(2)
         }));
       });
       svg.appendChild(axisTicks);
@@ -1602,13 +1694,13 @@
         labels.appendChild(text);
       });
 
-      SDC.yTicks.forEach(v => {
+      yAxis.ticks.forEach(tick => {
         const text = sdcSvgElement('text', {
           x: plotLeft - 10,
-          y: (yScale(v) + 4).toFixed(2),
+          y: (yScale(tick.speed) + 4).toFixed(2),
           'text-anchor': 'end'
         });
-        text.textContent = `${v}`;
+        text.textContent = tick.label;
         labels.appendChild(text);
       });
 
@@ -1622,7 +1714,7 @@
         x: 16, y: (plotTop + plotBottom) / 2, 'text-anchor': 'middle', 'font-size': '11',
         transform: `rotate(-90 16 ${(plotTop + plotBottom) / 2})`
       });
-      yTitle.textContent = 'Speed (km/h)';
+      yTitle.textContent = yAxis.title;
       labels.appendChild(yTitle);
 
       svg.appendChild(labels);
@@ -1655,6 +1747,30 @@
       overlay.className = 'sdc-overlay';
       plot.appendChild(overlay);
 
+      const rateLabel = prefs.style === 'speed' ? 'Speed' : 'Pace';
+
+      //   Shared tooltip fill: the header duration, the primary readout in the
+      //   selected style and unit, then the crosshair and the model's two
+      //   contributions as speeds in the selected unit.
+      const showTip = (minutes, crosshairSpeed, total, aerobic, anaerobic) => {
+        const duration = `${secondsToMmSs(minutes * 60)} min`;
+        tooltip.innerHTML =
+          `<strong>${duration}</strong><br>` +
+          `Crosshair: ${formatSdcRate(crosshairSpeed, prefs)}<br>` +
+          `${rateLabel}: ${formatSdcRate(total, prefs)}<br>` +
+          `Aerobic: ${formatSdcSpeed(aerobic, prefs.units)}<br>` +
+          `Anaerobic: ${formatSdcSpeed(anaerobic, prefs.units)}`;
+        tooltip.style.visibility = 'visible';
+      };
+
+      const placeTip = (pointerX, pointerY) => {
+        const plotRect = plot.getBoundingClientRect();
+        const flip = pointerX > plotRect.width * 0.7;
+        tooltip.style.left = `${pointerX + (flip ? -12 : 12)}px`;
+        tooltip.style.top = `${Math.max(4, pointerY - 10)}px`;
+        tooltip.style.transform = flip ? 'translateX(-100%)' : 'none';
+      };
+
       const update = event => {
         const rect = overlay.getBoundingClientRect();
         if (rect.width <= 0) return;
@@ -1676,23 +1792,38 @@
         hoverLine.setAttribute('x2', lineX.toFixed(2));
         hoverLine.setAttribute('visibility', 'visible');
 
-        const duration = `${secondsToMmSs(minutes * 60)} min`;
-        tooltip.innerHTML =
-          `<strong>${duration}</strong><br>` +
-          `Crosshair: ${cursorSpeed.toFixed(1)} km/h<br>` +
-          `Speed: ${total.toFixed(1)} km/h<br>` +
-          `Aerobic: ${aerobic.toFixed(1)}<br>` +
-          `Anaerobic: ${anaerobic.toFixed(1)}`;
-        tooltip.style.visibility = 'visible';
+        showTip(minutes, cursorSpeed, total, aerobic, anaerobic);
 
         const plotRect = plot.getBoundingClientRect();
-        const pointerX = event.clientX - plotRect.left;
-        const pointerY = event.clientY - plotRect.top;
-        const flip = pointerX > plotRect.width * 0.7;
-        tooltip.style.left = `${pointerX + (flip ? -12 : 12)}px`;
-        tooltip.style.top = `${Math.max(4, pointerY - 10)}px`;
-        tooltip.style.transform = flip ? 'translateX(-100%)' : 'none';
+        placeTip(event.clientX - plotRect.left, event.clientY - plotRect.top);
       };
+
+      //   Each training circle reports the curve at its own duration, in the
+      //   selected style and unit. The tooltip is anchored on the circle.
+      circleEls.forEach((circle, i) => {
+        const phase = circleDurations[i];
+        const show = () => {
+          const circleX = xScale(phase.duration);
+          hoverLine.setAttribute('x1', circleX.toFixed(2));
+          hoverLine.setAttribute('x2', circleX.toFixed(2));
+          hoverLine.setAttribute('visibility', 'visible');
+
+          const aerobic = cs * sdcAerobicFactor(phase.duration, inputs.tte, inputs.decay);
+          const anaerobic = sdcAnaerobic(phase.duration, inputs.dPrime);
+          showTip(phase.duration, phase.speed, aerobic + anaerobic, aerobic, anaerobic);
+
+          const plotRect = plot.getBoundingClientRect();
+          const cx = (circleX / viewW) * plotRect.width;
+          const cy = (yScale(phase.speed) / viewH) * plotRect.height;
+          placeTip(cx, cy);
+        };
+        circle.addEventListener('pointerenter', show);
+        circle.addEventListener('pointerdown', show);
+        circle.addEventListener('pointerleave', () => {
+          hoverLine.setAttribute('visibility', 'hidden');
+          tooltip.style.visibility = 'hidden';
+        });
+      });
 
       overlay.addEventListener('pointermove', update);
       overlay.addEventListener('pointerdown', update);
