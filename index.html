@@ -1,4 +1,14 @@
 <!DOCTYPE html>
+  <!--
+    DEVELOPMENT PHILOSOPHY
+
+    - Explain *why* a thing is the way it is and *how* it achieves that; let
+      the code itself say *what* it does.
+    - Never repeat in a comment information the code already provides, such
+      as a value held in a constant. Name the constant instead, so every fact
+      has a single source of truth and cannot drift out of sync.
+    - Keep comments succinct; a reader should be able to skim them.
+  -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -308,9 +318,9 @@
       display: inline-block;
     }
 
-    /* Legend swatches mirror the plot's layer order: effort bands, the gray
-       training zone, the athlete's curve, and their race result. */
-    .sdc-swatch-zones {
+    /* Legend swatches mirror the plot's layer order: training-volume bands,
+       the gray training zone, the athlete's curve, and their race result. */
+    .sdc-swatch-volume {
       background-image: linear-gradient(90deg, #9b1e22, #c15627, #f3ba25, #c1cf5c, #4eb068);
     }
 
@@ -592,7 +602,7 @@
         </div>
       </div>
       <div class="sdc-legend">
-        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-zones"></span>Effort by duration</span>
+        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-volume"></span>Volume of training</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-training"></span>Waste of time</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-sdc"></span>Speed Duration Curve</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-itt"></span>Time Trial</span>
@@ -901,21 +911,21 @@
     //
     //   VISUAL DESIGN: the plot is built in layers, each answering one
     //   question an athlete asks about a duration:
-    //     - the duration-keyed colour bands answer "how hard is this, and how
-    //       long can I hold it?" by walking danger red (dim, then brighter)
-    //       towards warm orange and Bakken's golden zone at the training
-    //       circles, then out through yellow-green and pistachio to a safe
-    //       green: the whole zone ladder in one horizontal sweep. They form
-    //       the strip under the curve, so the athlete reads the effort of a
-    //       duration right at their own limit;
+    //     - the duration-keyed colour bands show how much training volume is
+    //       actually run at each duration: almost none below exhaustion, then
+    //       the bulk of it around and just past the training circles, where
+    //       Bakken's golden zone sits. The colour runs red at the durations we
+    //       almost never train through, golden at the ones we train most, and
+    //       out to a calm green further out, so the strip under the curve
+    //       reads as a frequency map rather than a difficulty scale;
     //     - the opaque gray slab fills from the bottom of the plot up to the
     //       area under the curve shifted down by a constant amount, marking
     //       the "training gray" band endurance coaches warn about: fast
     //       enough to be tiring, too slow to make you faster. Its top edge is
-    //       held at 80% of the curve's speed at TTE, so the colours keep a
+    //       held just below the curve's speed at TTE, so the colours keep a
     //       constant band hugging the curve at every duration and the grey
     //       reads as the floor of the chart;
-    //     - the WKO5 arrows name the modelled phases on top of that ladder,
+    //     - the WKO5 arrows name the modelled phases over the volume bands,
     //       tinted to the band they start on, and sit beneath the training
     //       circles so the circles stay readable over them;
     //     - the bright red curve is the athlete's own limit, the one line the
@@ -959,8 +969,8 @@
     //   Circles outside the 2-180 min domain are clipped like the curve.
 
     //   The only place chart colours are declared. OKLCH anchors keep the
-    //   band ramp perceptually even (equal steps look like equal steps) and
-    //   keep the golden zone the same hue as the WKO5 arrows.
+    //   volume ramp perceptually even (equal steps look like equal steps) and
+    //   keep the high-volume band the same hue as the WKO5 arrows.
     const SDC_PALETTE = {
       danger:      'oklch(0.45 0.16 25)',
       caution:     'oklch(0.58 0.15 42)',
@@ -979,16 +989,17 @@
       hover:       '#8a8a8a'
     };
 
-    //   Where the band ramp turns, measured from the athlete's own landmarks.
-    //   The bands encode effort: danger until exhaustion, a golden zone
-    //   spanning the training circles, and safe green well past them.
+    //   Where the volume ramp turns, measured from the athlete's own
+    //   landmarks: the bands read as training frequency, peaking in the
+    //   golden zone spanning the training circles and declining well past
+    //   them.
     const SDC_ZONE = {
       cautionLead: 15,
       warmOrangeLead: 5,
       greenYellowFactor: 1.1,
       pistachioFactor: 1.5,
       safeFactor: 2,
-      trainingTopFraction: 0.8
+      trainingTopFraction: 0.85
     };
 
     //   The circles are drawn as outlines of the golden zone, dimmed so they
@@ -1131,8 +1142,8 @@
     }
 
     //   Duration and speed of every training circle, in SDC_TRAINING_SPEED_AND_DURATION
-    //   order. The band ramp and the gray slab both read these durations, so
-    //   the zones and the markers can never drift apart.
+    //   order. The volume ramp and the gray slab both read these durations, so
+    //   the bands and the markers can never drift apart.
     function sdcTrainingCircleDurations(cs, inputs) {
       const speeds = SDC_TRAINING_SPEED_AND_DURATION.map(phase =>
         Math.min(cs * phase.speedFactor, SDC.maxSpeed));
@@ -1167,12 +1178,12 @@
       };
     }
 
-    //   Builds the band ramp from the athlete's own landmarks: danger up to
-    //   exhaustion, golden through the training circles, and green once the
-    //   duration runs safely past them. Anchors are clamped to the plotted
-    //   domain and resolved on the log axis, so the ramp never inverts, and
-    //   the anchors are then resampled in OKLCH so each stop is evenly spaced
-    //   in perception between the declared colours.
+    //   Builds the volume ramp from the athlete's own landmarks: training is
+    //   rare up to exhaustion, peaks through the training circles (Bakken's
+    //   golden zone) and tapers off long after them. Anchors are clamped to
+    //   the plotted domain and resolved on the log axis, so the ramp never
+    //   inverts, and the anchors are then resampled in OKLCH so each stop is
+    //   evenly spaced in perception between the declared colours.
     function sdcZoneRamp(inputs, circleDurations) {
       const { tte } = inputs;
       const presto = circleDurations[0].duration;
@@ -1208,9 +1219,9 @@
       return ramp;
     }
 
-    //   The ramp's colour at a given duration. The band gradient and the WKO5
-    //   arrow colours both sample this, so an arrow always matches the band
-    //   where it starts.
+    //   The ramp's colour at a given duration. The gradient and the WKO5
+    //   arrow colours both sample this, so an arrow always matches the volume
+    //   band where it starts.
     function sdcZoneColorAt(ramp, minutes) {
       const offset = Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, minutes)))));
       for (let i = 0; i < ramp.length - 1; i++) {
@@ -1306,7 +1317,7 @@
         samples.push(Math.pow(10, lo + (hi - lo) * (i / steps)));
       }
 
-      // The band ramp and the training-gray slab are anchored on the training
+      // The volume ramp and the training-gray slab are anchored on the training
       // circles, which are placed by the same duration ratio as the markers.
       const circleDurations = sdcTrainingCircleDurations(cs, inputs);
 
@@ -1348,7 +1359,7 @@
       }));
 
       // The gray area is the area under the SDC shifted down by a constant
-      // amount, so its top edge lies at 80% of the SDC at TTE.
+      // amount, so its top edge sits just below the curve at TTE.
       const trainingShift = (1 - SDC_ZONE.trainingTopFraction) * totalAt(inputs.tte);
       const trainingCeilingAt = t => Math.max(0, totalAt(t) - trainingShift);
       plotGroup.appendChild(sdcSvgElement('path', {
@@ -1815,5 +1826,6 @@
       init();
     }
   </script>
+
 </body>
 </html>
