@@ -13,6 +13,9 @@
       --text-dim: #a0a0a0;
       --border: #333333;
       --input-bg: #2a2a2a;
+      /* Section 4 plot surface: the section, its card and the plot share one
+         colour so the chart reads as a single dark canvas. */
+      --sdc-plot-bg: #181818;
     }
 
     * {
@@ -175,18 +178,19 @@
       line-height: 1.35;
     }
 
-    /* Section 4: full-bleed Speed Duration Curve. */
+    /* Section 4 is a full-bleed dark canvas, matching sections 1-3 so the
+       page reads as one surface. */
     .sdc-section {
       margin: 20px calc(50% - 50vw) 0;
       padding: 16px calc(50vw - 50%) 24px;
-      background-color: #ffffff;
-      color: #1a1a1a;
+      background-color: var(--bg);
+      color: var(--text);
       max-width: 100vw;
       overflow-x: hidden;
     }
 
     .sdc-section .section-heading {
-      color: #1a1a1a;
+      color: var(--text);
       margin: 0 0 8px;
       max-width: 600px;
       font-size: 0.95rem;
@@ -196,13 +200,13 @@
     .sdc-weather-note {
       font-size: 0.8rem;
       font-weight: 400;
-      color: #777777;
+      color: var(--text-dim);
     }
 
     .sdc-card {
-      background-color: #ffffff;
-      border: 1px solid #d8d8d8;
-      color: #1a1a1a;
+      background-color: var(--sdc-plot-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
       margin-bottom: 0;
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
@@ -217,7 +221,7 @@
       flex-wrap: wrap;
       gap: 6px 16px;
       font-size: 0.72rem;
-      color: #555555;
+      color: var(--text-dim);
     }
 
     .sdc-card .input-group {
@@ -225,13 +229,13 @@
     }
 
     .sdc-card label {
-      color: #555555;
+      color: var(--text-dim);
     }
 
     .sdc-card input {
-      background-color: #ffffff;
-      border-color: #c8c8c8;
-      color: #1a1a1a;
+      background-color: var(--input-bg);
+      border-color: var(--border);
+      color: var(--text);
     }
 
     .sdc-card input:focus {
@@ -249,8 +253,8 @@
       width: 100%;
       aspect-ratio: 1000 / 420;
       min-height: 180px;
-      background-color: #ffffff;
-      border: 1px solid #d8d8d8;
+      background-color: var(--sdc-plot-bg);
+      border: 1px solid var(--border);
       border-top: none;
       border-bottom-left-radius: 8px;
       border-bottom-right-radius: 8px;
@@ -277,8 +281,9 @@
       pointer-events: none;
       padding: 6px 8px;
       border-radius: 5px;
-      background-color: rgba(26, 26, 26, 0.88);
-      color: #ffffff;
+      border: 1px solid var(--border);
+      background-color: var(--card-bg);
+      color: var(--text);
       font-size: 0.72rem;
       line-height: 1.4;
       white-space: nowrap;
@@ -287,7 +292,7 @@
     .sdc-empty {
       padding: 24px 4px;
       font-size: 0.8rem;
-      color: #777777;
+      color: var(--text-dim);
     }
 
     .sdc-key {
@@ -303,33 +308,44 @@
       display: inline-block;
     }
 
-    .sdc-swatch-anaerobic {
-      background-color: #c0c5e1;
+    /* Legend swatches mirror the plot's layer order: effort bands, the gray
+       training zone, the athlete's curve, and their race result. */
+    .sdc-swatch-zones {
+      background-image: linear-gradient(90deg, #9b1e22, #c15627, #f3ba25, #c1cf5c, #4eb068);
     }
 
-    .sdc-swatch-aerobic {
-      background-color: #cde6d1;
+    .sdc-swatch-training {
+      background-color: #7d7d7d;
     }
 
     .sdc-swatch-sdc {
       background-color: transparent;
-      border-top: 2px dashed #c0392b;
+      border-top: 2px dashed #e8523f;
       border-radius: 0;
       height: 0;
       width: 16px;
     }
 
+    .sdc-swatch-itt {
+      width: 15px;
+      height: 15px;
+      border-radius: 0;
+      background-color: #ee3533;
+      clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+      filter: drop-shadow(0 0 0.7px #720309);
+    }
+
     .sdc-toggle {
       cursor: pointer;
       font-size: 0.72rem;
-      color: #555555;
+      color: var(--text-dim);
     }
 
     .sdc-toggle input {
       width: auto;
       margin: 0;
       padding: 0;
-      accent-color: #8a7300;
+      accent-color: #f2c04a; /* SDC_PALETTE.golden */
       cursor: pointer;
     }
 
@@ -576,9 +592,10 @@
         </div>
       </div>
       <div class="sdc-legend">
-        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-anaerobic"></span>Anaerobic (D&prime;)</span>
-        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-aerobic"></span>Aerobic (CS)</span>
+        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-zones"></span>Effort by duration</span>
+        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-training"></span>Waste of time</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-sdc"></span>Speed Duration Curve</span>
+        <span class="sdc-key"><span class="sdc-swatch sdc-swatch-itt"></span>Time Trial</span>
         <label class="sdc-key sdc-toggle" for="sdcShowWko5Phases">
           <input type="checkbox" id="sdcShowWko5Phases">
           View WKO5 extensive (1), and intensive (2) phases
@@ -854,9 +871,8 @@
     //   separate hot-weather SDC.
     //
     //   Plots speed (km/h) against duration on a log axis, in the spirit of
-    //   WKO5 v2's Power Duration Curve. Two alpha-blended contribution curves
-    //   are drawn on a white background, and their sum is the red stippled
-    //   Speed Duration Curve (SDC).
+    //   WKO5 v2's Power Duration Curve. The area under the curve is painted by
+    //   duration, and the sum of the two contributions is the SDC itself.
     //
     //   Aerobic contribution Ae(T):
     //     Ae(T) = CS                                       for T <= TTE
@@ -883,9 +899,31 @@
     //   decay at 2x TTE to 20.0%, a value typical of recreational runners
     //   (one decimal place is supported, e.g. 17.5%).
     //
-    //   Colours: the two bands are stacked, so they never overlap and each is
-    //   drawn plain at its target tone: #cde6d1 aerobic (green, bottom) and
-    //   #c0c5e1 anaerobic (blue, stacked on top).
+    //   VISUAL DESIGN: the plot is built in layers, each answering one
+    //   question an athlete asks about a duration:
+    //     - the duration-keyed colour bands answer "how hard is this, and how
+    //       long can I hold it?" by walking danger red (dim, then brighter)
+    //       towards warm orange and Bakken's golden zone at the training
+    //       circles, then out through yellow-green and pistachio to a safe
+    //       green: the whole zone ladder in one horizontal sweep. They form
+    //       the strip under the curve, so the athlete reads the effort of a
+    //       duration right at their own limit;
+    //     - the opaque gray slab fills from the bottom of the plot up to the
+    //       area under the curve shifted down by a constant amount, marking
+    //       the "training gray" band endurance coaches warn about: fast
+    //       enough to be tiring, too slow to make you faster. Its top edge is
+    //       held at 80% of the curve's speed at TTE, so the colours keep a
+    //       constant band hugging the curve at every duration and the grey
+    //       reads as the floor of the chart;
+    //     - the WKO5 arrows name the modelled phases on top of that ladder,
+    //       tinted to the band they start on, and sit beneath the training
+    //       circles so the circles stay readable over them;
+    //     - the bright red curve is the athlete's own limit, the one line the
+    //       bands and the gray area are anchored to;
+    //     - the ITT star is the single measured data point, drawn last so it
+    //       can never be hidden behind the model that was fitted to it.
+    //   The palette lives once in SDC_PALETTE; every layer reads its colours
+    //   from there.
     //
     //   OPTIONAL WKO5 ARROWS: the two yellow numbered arrows are drawn only
     //   when the "View WKO5 extensive (1), and intensive (2) phases" toggle is
@@ -920,17 +958,51 @@
     //   SDC_duration_at(its speed) / ratio.
     //   Circles outside the 2-180 min domain are clipped like the curve.
 
+    //   The only place chart colours are declared. OKLCH anchors keep the
+    //   band ramp perceptually even (equal steps look like equal steps) and
+    //   keep the golden zone the same hue as the WKO5 arrows.
+    const SDC_PALETTE = {
+      danger:      'oklch(0.45 0.16 25)',
+      caution:     'oklch(0.58 0.15 42)',
+      warmOrange:  'oklch(0.72 0.16 55)',
+      golden:      'oklch(0.82 0.16 85)',
+      greenYellow: 'oklch(0.82 0.14 115)',
+      pistachio:   'oklch(0.78 0.10 135)',
+      safe:        'oklch(0.68 0.14 150)',
+      training:    'oklch(0.52 0.01 260)',
+      sdc:         'oklch(0.62 0.22 27)',
+      starFill:    'oklch(0.62 0.22 27)',
+      starStroke:  'oklch(0.35 0.14 27)',
+      arrowStroke: 'oklch(0.55 0.10 85)',
+      axis:        '#4a4a4a',
+      axisLabel:   '#a0a0a0',
+      hover:       '#8a8a8a'
+    };
+
+    //   Where the band ramp turns, measured from the athlete's own landmarks.
+    //   The bands encode effort: danger until exhaustion, a golden zone
+    //   spanning the training circles, and safe green well past them.
+    const SDC_ZONE = {
+      cautionLead: 15,
+      warmOrangeLead: 5,
+      greenYellowFactor: 1.1,
+      pistachioFactor: 1.5,
+      safeFactor: 2,
+      trainingTopFraction: 0.8
+    };
+
+    //   The circles are drawn as outlines of the golden zone, dimmed so they
+    //   annotate the band without competing with the curve.
+    SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
+
+    //   The circles are drawn as outlines of the golden zone, dimmed so they
+    //   annotate the band without competing with the curve.
+    SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
+
     const SDC = {
       minMinutes: 2,
       maxMinutes: 180,
       maxSpeed: 25,
-      anaerobicFill: '#c0c5e1',
-      aerobicFill: '#cde6d1',
-      sdcColor: '#c0392b',
-      sdcMarker: '#d32f2f',
-      trainingMarker: '#ffd400',
-      arrowFill: '#ffd400',
-      arrowStroke: '#8a7300',
       arrowLowFraction: 0.85,
       arrowHighFraction: 0.94,
       arrowStartMinutes: 1,
@@ -960,9 +1032,9 @@
     //   single duration ratio that places all three circles (see the TRAINING
     //   CIRCLES note in the section 4 methodology comment).
     const SDC_TRAINING_SPEED_AND_DURATION = [
-      { name: 'presto',  speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
-      { name: 'vivace',  speedFactor: 0.91, fill: '#ffa500', stroke: '#a82d00' },
-      { name: 'allegro', speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
+      { name: 'presto',  speedFactor: 0.95 },
+      { name: 'vivace',  speedFactor: 0.91 },
+      { name: 'allegro', speedFactor: 0.87 }
     ];
 
     function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
@@ -1000,6 +1072,83 @@
       return (lo + hi) / 2;
     }
 
+    //   OKLCH -> sRGB conversion, so the band gradient is blended in a
+    //   perceptually uniform space in every browser rather than inheriting
+    //   whatever interpolation a particular SVG engine happens to use.
+    function sdcOklchToSrgb(l, c, hDeg) {
+      const h = (hDeg * Math.PI) / 180;
+      const a = c * Math.cos(h);
+      const b = c * Math.sin(h);
+
+      const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+      const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+      const s_ = l - 0.0894841775 * a - 1.2914855480 * b;
+
+      const l3 = l_ * l_ * l_;
+      const m3 = m_ * m_ * m_;
+      const s3 = s_ * s_ * s_;
+
+      const lin = [
+        4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+        -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+        -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+      ];
+
+      const encode = x => {
+        const v = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055;
+        return Math.round(Math.min(1, Math.max(0, v)) * 255);
+      };
+      return lin.map(encode);
+    }
+
+    function sdcParseOklch(color) {
+      const match = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/.exec(String(color).trim());
+      if (!match) return null;
+      return { l: parseFloat(match[1]), c: parseFloat(match[2]), h: parseFloat(match[3]) };
+    }
+
+    function sdcScaleOklchLightness(color, factor) {
+      const parsed = sdcParseOklch(color);
+      if (!parsed) return color;
+      return `oklch(${(parsed.l * factor).toFixed(4)} ${parsed.c.toFixed(4)} ${parsed.h.toFixed(2)})`;
+    }
+
+    function sdcMixOklch(from, to, t) {
+      const a = sdcParseOklch(from);
+      const b = sdcParseOklch(to);
+      if (!a || !b) return to;
+      const hueDelta = ((b.h - a.h + 540) % 360) - 180;
+      return `oklch(${(a.l + (b.l - a.l) * t).toFixed(4)} ${(a.c + (b.c - a.c) * t).toFixed(4)} ${(a.h + hueDelta * t).toFixed(2)})`;
+    }
+
+    function sdcColorToHex(color) {
+      const parsed = sdcParseOklch(color);
+      if (parsed) {
+        return '#' + sdcOklchToSrgb(parsed.l, parsed.c, parsed.h)
+          .map(v => v.toString(16).padStart(2, '0')).join('');
+      }
+      return color;
+    }
+
+    //   Duration and speed of every training circle, in SDC_TRAINING_SPEED_AND_DURATION
+    //   order. The band ramp and the gray slab both read these durations, so
+    //   the zones and the markers can never drift apart.
+    function sdcTrainingCircleDurations(cs, inputs) {
+      const speeds = SDC_TRAINING_SPEED_AND_DURATION.map(phase =>
+        Math.min(cs * phase.speedFactor, SDC.maxSpeed));
+      const curveDurationOf = speed =>
+        sdcDurationAtSpeed(speed, cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
+      const ratio = Math.max(
+        SDC.trainingCircleMinRatio,
+        curveDurationOf(speeds[0]) / inputs.tte);
+
+      return SDC_TRAINING_SPEED_AND_DURATION.map((phase, i) => ({
+        ...phase,
+        speed: speeds[i],
+        duration: curveDurationOf(speeds[i]) / ratio
+      }));
+    }
+
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, decayFraction) {
       const anaerobicAtAnchor = sdcAnaerobic(ttMinutes, dPrimeMeters);
       const aerobicFactor = sdcAerobicFactor(ttMinutes, tteMinutes, decayFraction);
@@ -1016,6 +1165,83 @@
         tte: Math.max(0, tte),
         decay: Math.min(0.99, Math.max(0.01, decayPct / 100))
       };
+    }
+
+    //   Builds the band ramp from the athlete's own landmarks: danger up to
+    //   exhaustion, golden through the training circles, and green once the
+    //   duration runs safely past them. Anchors are clamped to the plotted
+    //   domain and resolved on the log axis, so the ramp never inverts, and
+    //   the anchors are then resampled in OKLCH so each stop is evenly spaced
+    //   in perception between the declared colours.
+    function sdcZoneRamp(inputs, circleDurations) {
+      const { tte } = inputs;
+      const presto = circleDurations[0].duration;
+      const allegro = circleDurations[circleDurations.length - 1].duration;
+
+      const anchors = [
+        { t: SDC.minMinutes, color: SDC_PALETTE.danger },
+        { t: tte - SDC_ZONE.cautionLead, color: SDC_PALETTE.caution },
+        { t: presto - SDC_ZONE.warmOrangeLead, color: SDC_PALETTE.warmOrange },
+        { t: presto, color: SDC_PALETTE.golden },
+        { t: allegro, color: SDC_PALETTE.golden },
+        { t: allegro * SDC_ZONE.greenYellowFactor, color: SDC_PALETTE.greenYellow },
+        { t: allegro * SDC_ZONE.pistachioFactor, color: SDC_PALETTE.pistachio },
+        { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safe },
+        { t: SDC.maxMinutes, color: SDC_PALETTE.safe }
+      ]
+        .map(anchor => ({
+          offset: Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, anchor.t))))),
+          color: anchor.color
+        }))
+        .sort((a, b) => a.offset - b.offset);
+
+      const ramp = [];
+      anchors.forEach(anchor => {
+        const last = ramp[ramp.length - 1];
+        if (last && Math.abs(last.offset - anchor.offset) < 1e-6) {
+          last.color = sdcMixOklch(last.color, anchor.color, 0.5);
+          return;
+        }
+        ramp.push({ offset: anchor.offset, color: anchor.color });
+      });
+
+      return ramp;
+    }
+
+    //   The ramp's colour at a given duration. The band gradient and the WKO5
+    //   arrow colours both sample this, so an arrow always matches the band
+    //   where it starts.
+    function sdcZoneColorAt(ramp, minutes) {
+      const offset = Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, minutes)))));
+      for (let i = 0; i < ramp.length - 1; i++) {
+        const from = ramp[i];
+        const to = ramp[i + 1];
+        if (offset <= to.offset || i === ramp.length - 2) {
+          const span = to.offset - from.offset;
+          const t = span > 1e-9 ? (offset - from.offset) / span : 0;
+          return sdcMixOklch(from.color, to.color, Math.min(1, Math.max(0, t)));
+        }
+      }
+      return ramp[ramp.length - 1].color;
+    }
+
+    function sdcZoneStops(ramp) {
+      const stops = [];
+      for (let i = 0; i < ramp.length - 1; i++) {
+        const from = ramp[i];
+        const to = ramp[i + 1];
+        const steps = Math.max(1, Math.ceil((to.offset - from.offset) * 240));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          stops.push({
+            offset: from.offset + (to.offset - from.offset) * t,
+            hex: sdcColorToHex(sdcMixOklch(from.color, to.color, t))
+          });
+        }
+      }
+      const finalStop = ramp[ramp.length - 1];
+      stops.push({ offset: finalStop.offset, hex: sdcColorToHex(finalStop.color) });
+      return stops;
     }
 
     function sdcX(minutes) {
@@ -1069,6 +1295,7 @@
         x: plotLeft, y: plotTop, width: plotRight - plotLeft, height: plotBottom - plotTop
       }));
       defs.appendChild(clip);
+
       svg.appendChild(defs);
 
       const samples = [];
@@ -1078,6 +1305,10 @@
       for (let i = 0; i <= steps; i++) {
         samples.push(Math.pow(10, lo + (hi - lo) * (i / steps)));
       }
+
+      // The band ramp and the training-gray slab are anchored on the training
+      // circles, which are placed by the same duration ratio as the markers.
+      const circleDurations = sdcTrainingCircleDurations(cs, inputs);
 
       const bandPath = (lowerFn, upperFn) => {
         let d = '';
@@ -1097,15 +1328,39 @@
 
       const plotGroup = sdcSvgElement('g', { 'clip-path': 'url(#sdcClip)' });
 
-      plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(() => 0, aerobicAt),
-        fill: SDC.aerobicFill
-      }));
+      const zoneGradient = sdcSvgElement('linearGradient', {
+        id: 'sdcZoneGradient',
+        gradientUnits: 'userSpaceOnUse',
+        x1: plotLeft, x2: plotRight, y1: plotTop, y2: plotTop
+      });
+      const zoneRamp = sdcZoneRamp(inputs, circleDurations);
+      sdcZoneStops(zoneRamp).forEach(stop => {
+        zoneGradient.appendChild(sdcSvgElement('stop', {
+          offset: `${(stop.offset * 100).toFixed(3)}%`,
+          'stop-color': stop.hex
+        }));
+      });
+      defs.appendChild(zoneGradient);
 
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(aerobicAt, totalAt),
-        fill: SDC.anaerobicFill
+        d: bandPath(() => 0, totalAt),
+        fill: 'url(#sdcZoneGradient)'
       }));
+
+      // The gray area is the area under the SDC shifted down by a constant
+      // amount, so its top edge lies at 80% of the SDC at TTE.
+      const trainingShift = (1 - SDC_ZONE.trainingTopFraction) * totalAt(inputs.tte);
+      const trainingCeilingAt = t => Math.max(0, totalAt(t) - trainingShift);
+      plotGroup.appendChild(sdcSvgElement('path', {
+        d: bandPath(() => 0, trainingCeilingAt),
+        fill: sdcColorToHex(SDC_PALETTE.training)
+      }));
+
+      const arrowGroup = sdcSvgElement('g', {});
+      plotGroup.appendChild(arrowGroup);
+
+      const circleGroup = sdcSvgElement('g', {});
+      plotGroup.appendChild(circleGroup);
 
       const showWko5Phases = !!document.getElementById('sdcShowWko5Phases')?.checked;
       const arrowLabels = [];
@@ -1127,7 +1382,8 @@
         const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
 
         {
-          const arrowX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowStartMinutes));
+          const arrowStartMinutes = inputs.tte * SDC.arrowStartMinutes;
+          const arrowX = xScale(Math.min(SDC.maxMinutes, arrowStartMinutes));
           const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowEndMinutes));
           const shaftRightX = arrowX + (tipX - arrowX) * (1 - SDC.arrowHeadFraction);
 
@@ -1150,10 +1406,10 @@
                 `${arrowX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
               ].join(' ');
 
-              plotGroup.appendChild(sdcSvgElement('polygon', {
+              arrowGroup.appendChild(sdcSvgElement('polygon', {
                 points: arrowPoints,
-                fill: SDC.arrowFill,
-                stroke: SDC.arrowStroke,
+                fill: sdcZoneColorAt(zoneRamp, Math.min(SDC.maxMinutes, arrowStartMinutes)),
+                stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
                 'stroke-width': 1,
                 'stroke-linejoin': 'round'
               }));
@@ -1166,7 +1422,7 @@
                 'font-size': Math.min(28, Math.max(10, halfShaft * 1.9)).toFixed(2),
                 'font-weight': '700',
                 'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                fill: '#ffffff'
+                fill: sdcColorToHex(SDC_PALETTE.starStroke)
               });
               one.textContent = '1';
               arrowLabels.push(one);
@@ -1204,10 +1460,10 @@
               `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
             ].join(' ');
 
-            plotGroup.appendChild(sdcSvgElement('polygon', {
+            arrowGroup.appendChild(sdcSvgElement('polygon', {
               points: arrow2Points,
-              fill: SDC.arrowFill,
-              stroke: SDC.arrowStroke,
+              fill: sdcZoneColorAt(zoneRamp, arrow2RightDur),
+              stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
               'stroke-width': 1,
               'stroke-linejoin': 'round'
             }));
@@ -1220,7 +1476,7 @@
               'font-size': Math.min(48, Math.max(10, halfShaft * 1.9)).toFixed(2),
               'font-weight': '700',
               'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-              fill: '#ffffff'
+              fill: sdcColorToHex(SDC_PALETTE.starStroke)
             });
             two.textContent = SDC.arrow2Label;
             arrowLabels.push(two);
@@ -1228,36 +1484,21 @@
         }
       }
 
-      //   TRAINING CIRCLES: each circle sits at its target speed
-      //   (speedFactor * CS) and at a duration that is a fixed fraction of the
-      //   SDC's duration at that same speed. presto is anchored at TTE, so the
-      //   fraction is ratio = SDC_duration_at(presto speed) / TTE, which is
-      //   always greater than 1: every circle is at a shorter duration than
-      //   the curve at its speed. Each circle then takes duration =
-      //   SDC_duration_at(its speed) / ratio, which for presto reproduces TTE.
       const circleRadius = SDC.trainingCircleRadius;
-      const phaseSpeeds = SDC_TRAINING_SPEED_AND_DURATION.map(phase =>
-        Math.min(cs * phase.speedFactor, SDC.maxSpeed));
+      const phaseSpeeds = circleDurations.map(d => d.speed);
 
-      const prestoCurveDuration = sdcDurationAtSpeed(
-        phaseSpeeds[0], cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
-      const ratio = Math.max(
-        SDC.trainingCircleMinRatio,
-        prestoCurveDuration / inputs.tte);
-
-      SDC_TRAINING_SPEED_AND_DURATION.forEach((phase, i) => {
-        const curveDuration = sdcDurationAtSpeed(
-          phaseSpeeds[i], cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
-        plotGroup.appendChild(sdcSvgElement('circle', {
-          cx: xScale(curveDuration / ratio).toFixed(2),
+      circleDurations.forEach((phase, i) => {
+        circleGroup.appendChild(sdcSvgElement('circle', {
+          cx: xScale(phase.duration).toFixed(2),
           cy: yScale(phaseSpeeds[i]).toFixed(2),
           r: circleRadius,
-          fill: phase.fill,
-          stroke: phase.stroke,
-          'stroke-width': 1
+          fill: 'none',
+          stroke: sdcColorToHex(SDC_ZONE.circleOutline),
+          'stroke-width': 1.5
         }));
       });
 
+      let starPoints = null;
       if (ttMinutes >= SDC.minMinutes && ttMinutes <= SDC.maxMinutes && ttSpeed <= SDC.maxSpeed) {
         const cx = xScale(ttMinutes);
         const cy = yScale(ttSpeed);
@@ -1267,12 +1508,7 @@
           const angle = -Math.PI / 2 + (i * Math.PI) / 5;
           star.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
         }
-        plotGroup.appendChild(sdcSvgElement('polygon', {
-          points: star.join(' '),
-          fill: SDC.sdcMarker,
-          stroke: '#7f1d1d',
-          'stroke-width': 1.5
-        }));
+        starPoints = star.join(' ');
       }
 
       let sdcLine = '';
@@ -1283,16 +1519,16 @@
       plotGroup.appendChild(sdcSvgElement('path', {
         d: sdcLine,
         fill: 'none',
-        stroke: SDC.sdcColor,
+        stroke: sdcColorToHex(SDC_PALETTE.sdc),
         'stroke-width': 2,
         'stroke-dasharray': '10 4'
       }));
 
-      arrowLabels.forEach(label => plotGroup.appendChild(label));
-
       svg.appendChild(plotGroup);
 
-      const axisTicks = sdcSvgElement('g', { stroke: '#999999', 'stroke-width': 1 });
+      arrowLabels.forEach(label => svg.appendChild(label));
+
+      const axisTicks = sdcSvgElement('g', { stroke: SDC_PALETTE.axis, 'stroke-width': 1 });
       axisTicks.appendChild(sdcSvgElement('line', {
         x1: plotLeft, x2: plotRight, y1: plotBottom, y2: plotBottom
       }));
@@ -1314,7 +1550,7 @@
       svg.appendChild(axisTicks);
 
       const labels = sdcSvgElement('g', {
-        fill: '#555555',
+        fill: SDC_PALETTE.axisLabel,
         'font-size': '12',
         'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       });
@@ -1354,9 +1590,18 @@
 
       svg.appendChild(labels);
 
+      if (starPoints) {
+        svg.appendChild(sdcSvgElement('polygon', {
+          points: starPoints,
+          fill: sdcColorToHex(SDC_PALETTE.starFill),
+          stroke: sdcColorToHex(SDC_PALETTE.starStroke),
+          'stroke-width': 1.5
+        }));
+      }
+
       const hoverLine = sdcSvgElement('line', {
         x1: plotLeft, x2: plotLeft, y1: plotTop, y2: plotBottom,
-        stroke: '#666666',
+        stroke: SDC_PALETTE.hover,
         'stroke-width': 1,
         'stroke-dasharray': '3 3',
         visibility: 'hidden'
