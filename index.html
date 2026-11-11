@@ -977,7 +977,6 @@
       warmOrange:  'oklch(0.72 0.16 55)',
       golden:      'oklch(0.82 0.16 85)',
       greenYellow: 'oklch(0.82 0.14 115)',
-      pistachio:   'oklch(0.78 0.10 135)',
       safe:        'oklch(0.68 0.14 150)',
       training:    'oklch(0.52 0.01 260)',
       sdc:         'oklch(0.62 0.22 27)',
@@ -996,8 +995,7 @@
     const SDC_ZONE = {
       cautionLead: 15,
       warmOrangeLead: 5,
-      greenYellowFactor: 1.1,
-      pistachioFactor: 1.5,
+      greenYellowFactor: 1.2,
       safeFactor: 2,
       trainingTopFraction: 0.85
     };
@@ -1197,7 +1195,6 @@
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
         { t: allegro * SDC_ZONE.greenYellowFactor, color: SDC_PALETTE.greenYellow },
-        { t: allegro * SDC_ZONE.pistachioFactor, color: SDC_PALETTE.pistachio },
         { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safe },
         { t: SDC.maxMinutes, color: SDC_PALETTE.safe }
       ]
