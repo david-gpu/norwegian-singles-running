@@ -563,11 +563,11 @@
     <div class="card sdc-card">
       <div class="sdc-controls">
         <div class="input-group no-margin">
-          <label for="sdcDPrime">D&prime; (m)</label>
+          <label for="sdcDPrime">Anaerobic Capacity D&prime; (m)</label>
           <input type="number" id="sdcDPrime" inputmode="numeric" step="1" value="150" oninput="recalculate()" onchange="roundInputToInt('sdcDPrime'); recalculate()">
         </div>
         <div class="input-group no-margin">
-          <label for="sdcTTE">TTE (min)</label>
+          <label for="sdcTTE">Time to Exhaustion (min)</label>
           <input type="number" id="sdcTTE" inputmode="numeric" step="1" value="35" oninput="recalculate()" onchange="roundInputToInt('sdcTTE'); recalculate()">
         </div>
         <div class="input-group no-margin">
@@ -910,6 +910,15 @@
     //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
     //   95% of FTP and its top at 105% of FTP (FTP being the aerobic plateau
     //   speed CS, not the SDC at any duration), and its tip reaches 1.5 * TTE.
+    //
+    //   TRAINING CIRCLES: the three SDC_TRAINING_SPEED_AND_DURATION circles sit
+    //   at their target speeds (speedFactor * CS) and at a duration that is a
+    //   fixed fraction of the SDC's duration at that same speed, so each is at
+    //   a shorter duration than the curve at its own speed. The fraction is
+    //   anchored on presto, which sits at TTE: ratio = SDC_duration_at(presto
+    //   speed) / TTE, which is always greater than 1. Every circle then takes
+    //   SDC_duration_at(its speed) / ratio.
+    //   Circles outside the 2-180 min domain are clipped like the curve.
 
     const SDC = {
       minMinutes: 2,
@@ -934,6 +943,8 @@
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
+      trainingCircleRadius: 5,
+      trainingCircleMinRatio: 1.001,
       xTicks: [2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
       yTicks: [0, 5, 10, 15, 20, 25]
     };
@@ -943,12 +954,15 @@
     //   Training intensities and their time-in-zone (TiZ) and speed targets
     //   for a Norwegian-style base training plan, comparable to WKO5's Phase 1
     //   "Extensive Aerobic" (the yellow "1" arrow span, not the "2" intensive
-    //   span): durationFactor is TiZ as a multiple of TTE, speedFactor is the
-    //   speed as a fraction of CS.
+    //   span): speedFactor is the speed as a fraction of CS.
+    //   The TiZ is not declared per phase: presto, the fastest circle, is
+    //   always anchored at TTE, and its position relative to the SDC sets the
+    //   single duration ratio that places all three circles (see the TRAINING
+    //   CIRCLES note in the section 4 methodology comment).
     const SDC_TRAINING_SPEED_AND_DURATION = [
-      { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
-      { name: 'vivace',  durationFactor: 1.15, speedFactor: 0.91, fill: '#ffa500', stroke: '#a82d00' },
-      { name: 'allegro', durationFactor: 1.32, speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
+      { name: 'presto',  speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
+      { name: 'vivace',  speedFactor: 0.91, fill: '#ffa500', stroke: '#a82d00' },
+      { name: 'allegro', speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
     ];
 
     function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
@@ -963,6 +977,27 @@
     function sdcSpeedAt(tMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) {
       return cs * sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) +
              sdcAnaerobic(tMinutes, dPrimeMeters);
+    }
+
+    //   Duration at which the SDC has a given speed, on its descending branch
+    //   (t >= TTE), where sdcSpeedAt is monotonic decreasing. Returns null
+    //   when the speed is not below the curve at TTE, and the 180 min plot
+    //   cutoff when the curve never drops that low.
+    function sdcDurationAtSpeed(speed, cs, dPrimeMeters, tteMinutes, decayFraction) {
+      if (!(tteMinutes > 0)) return null;
+      const speedAtTte = sdcSpeedAt(tteMinutes, cs, dPrimeMeters, tteMinutes, decayFraction);
+      if (!(speed < speedAtTte)) return null;
+      if (sdcSpeedAt(SDC.maxMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) >= speed) {
+        return SDC.maxMinutes;
+      }
+      let lo = tteMinutes;
+      let hi = SDC.maxMinutes;
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (sdcSpeedAt(mid, cs, dPrimeMeters, tteMinutes, decayFraction) > speed) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
     }
 
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, decayFraction) {
@@ -1193,11 +1228,30 @@
         }
       }
 
-      SDC_TRAINING_SPEED_AND_DURATION.forEach(phase => {
+      //   TRAINING CIRCLES: each circle sits at its target speed
+      //   (speedFactor * CS) and at a duration that is a fixed fraction of the
+      //   SDC's duration at that same speed. presto is anchored at TTE, so the
+      //   fraction is ratio = SDC_duration_at(presto speed) / TTE, which is
+      //   always greater than 1: every circle is at a shorter duration than
+      //   the curve at its speed. Each circle then takes duration =
+      //   SDC_duration_at(its speed) / ratio, which for presto reproduces TTE.
+      const circleRadius = SDC.trainingCircleRadius;
+      const phaseSpeeds = SDC_TRAINING_SPEED_AND_DURATION.map(phase =>
+        Math.min(cs * phase.speedFactor, SDC.maxSpeed));
+
+      const prestoCurveDuration = sdcDurationAtSpeed(
+        phaseSpeeds[0], cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
+      const ratio = Math.max(
+        SDC.trainingCircleMinRatio,
+        prestoCurveDuration / inputs.tte);
+
+      SDC_TRAINING_SPEED_AND_DURATION.forEach((phase, i) => {
+        const curveDuration = sdcDurationAtSpeed(
+          phaseSpeeds[i], cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
         plotGroup.appendChild(sdcSvgElement('circle', {
-          cx: xScale(inputs.tte * phase.durationFactor).toFixed(2),
-          cy: yScale(Math.min(cs * phase.speedFactor, SDC.maxSpeed)).toFixed(2),
-          r: 5,
+          cx: xScale(curveDuration / ratio).toFixed(2),
+          cy: yScale(phaseSpeeds[i]).toFixed(2),
+          r: circleRadius,
           fill: phase.fill,
           stroke: phase.stroke,
           'stroke-width': 1
