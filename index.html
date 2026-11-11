@@ -571,8 +571,8 @@
           <input type="number" id="sdcTTE" inputmode="numeric" step="1" value="35" oninput="recalculate()" onchange="roundInputToInt('sdcTTE'); recalculate()">
         </div>
         <div class="input-group no-margin">
-          <label for="sdcRetention">2h Retention (%)</label>
-          <input type="number" id="sdcRetention" inputmode="numeric" step="1" min="1" max="100" value="60" oninput="recalculate()" onchange="roundInputToInt('sdcRetention'); recalculate()">
+          <label for="sdcDecay">Decay at 2&times; TTE (%)</label>
+          <input type="number" id="sdcDecay" inputmode="decimal" step="0.1" min="1" max="99" value="20.0" oninput="recalculate()" onchange="formatInputToFixed('sdcDecay', 1); recalculate()">
         </div>
       </div>
       <div class="sdc-legend">
@@ -589,7 +589,7 @@
   </section>
 
   <script>
-    const STORAGE_KEY = 'running_calc_inputs_v11';
+    const STORAGE_KEY = 'running_calc_inputs_v12';
 
     // =====================================================================
     // RIEGEL EXPONENT METHODOLOGY & SOURCE CITATION
@@ -639,7 +639,7 @@
     const inputIds = [
       'ttDistance', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTemp', 'ttDew', 'ttSolar',
       'riegelExponent', 'woTemp', 'woDew', 'woSolar', 'units', 'outputStyle',
-      'sdcDPrime', 'sdcTTE', 'sdcRetention', 'sdcShowWko5Phases'
+      'sdcDPrime', 'sdcTTE', 'sdcDecay', 'sdcShowWko5Phases'
     ];
 
     function getNum(id, defaultVal = 0) {
@@ -654,6 +654,13 @@
       if (!el) return;
       const val = parseFloat(el.value);
       if (!isNaN(val)) el.value = Math.round(val);
+    }
+
+    function formatInputToFixed(id, places) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const val = parseFloat(el.value);
+      if (!isNaN(val)) el.value = val.toFixed(places);
     }
 
     function calculateWBGT(tempC, dewPointC, solarCondition, latitudeDeg = 43.6) {
@@ -839,7 +846,7 @@
     //   PERFECT-WEATHER ASSUMPTION: everything in this section is computed for
     //   ideal, weather-free conditions. The ITT is fed in as its already
     //   weather-adjusted ideal duration (idealTtSec from section 1), the TTE
-    //   and retention inputs describe the athlete rather than any race day,
+    //   and decay inputs describe the athlete rather than any race day,
     //   and no weather (WBGT) or workout heat factor is ever applied here: the
     //   workout-environment heat factor used in sections 2 and 3 deliberately
     //   does NOT reach this section. The SDC and the phase circles therefore
@@ -852,12 +859,13 @@
     //   Speed Duration Curve (SDC).
     //
     //   Aerobic contribution Ae(T):
-    //     Ae(T) = CS                                               for T <= TTE
-    //     Ae(T) = CS * (1 - (1-ret) * (x - xTTE) / (x120 - xTTE))  for T > TTE
-    //     where x = log10(T), x120 = log10(120) and ret is the fraction of CS
-    //     retained at 120 min.
-    //     So the curve is flat at CS until TTE, then falls linearly in the
-    //     semilog plot, never reaching zero (ret > 0).
+    //     Ae(T) = CS                                       for T <= TTE
+    //     Ae(T) = CS * (1 - d * log2(T / TTE))             for T > TTE
+    //     where d is the decay expressed as a fraction of CS.
+    //     So the curve is flat at CS until TTE, then loses d of CS for every
+    //     doubling of duration past TTE (a straight line in the semilog plot
+    //     only while d is small, since a log2 term is not linear in log10).
+    //     d is bounded below 1 so the aerobic contribution stays positive.
     //
     //   Anaerobic contribution An(T):
     //     An(T) = (D' / 1000) * 60 / T
@@ -872,7 +880,8 @@
     //
     //   D' defaults to 150 m, TTE to 35 min (JSAMS 2022; see
     //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext) and the
-    //   2h retention to 60%, a value typical of recreational runners.
+    //   decay at 2x TTE to 20.0%, a value typical of recreational runners
+    //   (one decimal place is supported, e.g. 17.5%).
     //
     //   Colours: the two bands are stacked, so they never overlap and each is
     //   drawn plain at its target tone: #cde6d1 aerobic (green, bottom) and
@@ -884,7 +893,7 @@
     //
     //   The yellow "1" arrow: a right-pointing arrow spanning the first phase
     //   of the WKO5 model. Its geometry is fully specified and independent of
-    //   the retention value:
+    //   the decay value:
     //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
     //       the plotted 2-180 min domain.
     //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
@@ -905,7 +914,6 @@
     const SDC = {
       minMinutes: 2,
       maxMinutes: 180,
-      retentionMinutes: 120,
       maxSpeed: 25,
       anaerobicFill: '#c0c5e1',
       aerobicFill: '#cde6d1',
@@ -930,7 +938,7 @@
       yTicks: [0, 5, 10, 15, 20, 25]
     };
 
-    const SDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 60 };
+    const SDC_DEFAULTS = { dPrime: 150, tte: 35, decay: 20 };
 
     const SDC_PHASES = [
       { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
@@ -938,27 +946,23 @@
       { name: 'allegro', durationFactor: 1.30, speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
     ];
 
-    function sdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) {
+    function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
       if (tMinutes <= tteMinutes) return 1;
-      const x = Math.log10(tMinutes);
-      const xTte = Math.log10(tteMinutes);
-      const x120 = Math.log10(SDC.retentionMinutes);
-      const fraction = (x - xTte) / (x120 - xTte);
-      return 1 - (1 - retentionFraction) * fraction;
+      return 1 - decayFraction * Math.log2(tMinutes / tteMinutes);
     }
 
     function sdcAnaerobic(tMinutes, dPrimeMeters) {
       return (dPrimeMeters / 1000) * (60 / tMinutes);
     }
 
-    function sdcSpeedAt(tMinutes, cs, dPrimeMeters, tteMinutes, retentionFraction) {
-      return cs * sdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) +
+    function sdcSpeedAt(tMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) {
+      return cs * sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) +
              sdcAnaerobic(tMinutes, dPrimeMeters);
     }
 
-    function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, retentionFraction) {
+    function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, decayFraction) {
       const anaerobicAtAnchor = sdcAnaerobic(ttMinutes, dPrimeMeters);
-      const aerobicFactor = sdcAerobicFactor(ttMinutes, tteMinutes, retentionFraction);
+      const aerobicFactor = sdcAerobicFactor(ttMinutes, tteMinutes, decayFraction);
       if (aerobicFactor <= 0) return 0;
       return (ttSpeed - anaerobicAtAnchor) / aerobicFactor;
     }
@@ -966,11 +970,11 @@
     function sdcInputs() {
       const dPrime = getNum('sdcDPrime', SDC_DEFAULTS.dPrime);
       const tte = getNum('sdcTTE', SDC_DEFAULTS.tte);
-      const retentionPct = getNum('sdcRetention', SDC_DEFAULTS.retention);
+      const decayPct = getNum('sdcDecay', SDC_DEFAULTS.decay);
       return {
         dPrime: Math.max(0, dPrime),
         tte: Math.max(0, tte),
-        retention: Math.min(1, Math.max(0.01, retentionPct / 100))
+        decay: Math.min(0.99, Math.max(0.01, decayPct / 100))
       };
     }
 
@@ -1000,7 +1004,7 @@
         return;
       }
 
-      const cs = solveCriticalSpeed(ttMinutes, ttSpeed, inputs.dPrime, inputs.tte, inputs.retention);
+      const cs = solveCriticalSpeed(ttMinutes, ttSpeed, inputs.dPrime, inputs.tte, inputs.decay);
       if (!(cs > 0)) {
         plot.innerHTML = '<div class="sdc-empty">The time trial is too short for this D&prime;; the curve cannot be fitted.</div>';
         return;
@@ -1048,7 +1052,7 @@
         return d;
       };
 
-      const aerobicAt = t => cs * sdcAerobicFactor(t, inputs.tte, inputs.retention);
+      const aerobicAt = t => cs * sdcAerobicFactor(t, inputs.tte, inputs.decay);
       const totalAt = t => aerobicAt(t) + sdcAnaerobic(t, inputs.dPrime);
 
       const plotGroup = sdcSvgElement('g', { 'clip-path': 'url(#sdcClip)' });
@@ -1078,7 +1082,7 @@
       // 180 min plot cutoff, so such a crossing may fall outside 2-180 min even
       // though the arrow itself is perfectly defined.
       if (showWko5Phases) {
-        const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.retention);
+        const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.decay);
         const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
         const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
 
@@ -1217,7 +1221,7 @@
 
       let sdcLine = '';
       samples.forEach((t, i) => {
-        const value = sdcSpeedAt(t, cs, inputs.dPrime, inputs.tte, inputs.retention);
+        const value = sdcSpeedAt(t, cs, inputs.dPrime, inputs.tte, inputs.decay);
         sdcLine += `${i === 0 ? 'M' : 'L'}${xScale(t).toFixed(2)},${yScale(value).toFixed(2)}`;
       });
       plotGroup.appendChild(sdcSvgElement('path', {
@@ -1325,7 +1329,7 @@
         const cursorFraction = Math.min(1, Math.max(0, (plotBottom - svgY) / (plotBottom - plotTop)));
         const cursorSpeed = cursorFraction * SDC.maxSpeed;
 
-        const aerobic = cs * sdcAerobicFactor(minutes, inputs.tte, inputs.retention);
+        const aerobic = cs * sdcAerobicFactor(minutes, inputs.tte, inputs.decay);
         const anaerobic = sdcAnaerobic(minutes, inputs.dPrime);
         const total = aerobic + anaerobic;
 
@@ -1477,7 +1481,7 @@
         inputIds.forEach(id => {
           if (id === 'sdcShowWko5Phases') {
             const box = document.getElementById(id);
-            if (box) box.checked = (data[id] === 'on' || data[id] === 'true');
+            if (box) box.checked = false;
             return;
           }
           if (data[id] !== undefined && data[id] !== null && data[id] !== "") {
