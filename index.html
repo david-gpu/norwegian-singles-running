@@ -319,6 +319,20 @@
       width: 16px;
     }
 
+    .sdc-toggle {
+      cursor: pointer;
+      font-size: 0.72rem;
+      color: #555555;
+    }
+
+    .sdc-toggle input {
+      width: auto;
+      margin: 0;
+      padding: 0;
+      accent-color: #8a7300;
+      cursor: pointer;
+    }
+
     /* Wide screens: full width; the settings card sits at the top left, over
        the first section, and sections 1, 2 and 3 share the row side by side.
        Each section heading and its card share one grid cell. */
@@ -558,24 +572,24 @@
         </div>
         <div class="input-group no-margin">
           <label for="sdcRetention">2h Retention (%)</label>
-          <input type="number" id="sdcRetention" inputmode="numeric" step="1" min="1" max="100" value="80" oninput="recalculate()" onchange="roundInputToInt('sdcRetention'); recalculate()">
-        </div>
-        <div class="input-group no-margin">
-          <label for="sdcBallsToTheWall">Balls to the wall (%)</label>
-          <input type="number" id="sdcBallsToTheWall" inputmode="numeric" step="1" min="1" max="100" value="90" oninput="recalculate()" onchange="roundInputToInt('sdcBallsToTheWall'); recalculate()">
+          <input type="number" id="sdcRetention" inputmode="numeric" step="1" min="1" max="100" value="60" oninput="recalculate()" onchange="roundInputToInt('sdcRetention'); recalculate()">
         </div>
       </div>
       <div class="sdc-legend">
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-anaerobic"></span>Anaerobic (D&prime;)</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-aerobic"></span>Aerobic (CS)</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-sdc"></span>Speed Duration Curve</span>
+        <label class="sdc-key sdc-toggle" for="sdcShowWko5Phases">
+          <input type="checkbox" id="sdcShowWko5Phases">
+          View WKO5 extensive (1), and intensive (2) phases
+        </label>
       </div>
     </div>
     <div class="sdc-plot" id="sdcPlot"></div>
   </section>
 
   <script>
-    const STORAGE_KEY = 'running_calc_inputs_v10';
+    const STORAGE_KEY = 'running_calc_inputs_v11';
 
     // =====================================================================
     // RIEGEL EXPONENT METHODOLOGY & SOURCE CITATION
@@ -622,22 +636,10 @@
       r10min: 150
     };
 
-    // Rep lengths and rest periods (minutes) shown as training-pace markers on
-    // the SDC. These are the interval durations themselves, not the race
-    // durations each rep type is pegged to in PACE_DURATIONS. The 45s/15s
-    // intervals are not plotted. Each marker sits at a whole number of rep
-    // cycles: its cycle is multiplied by the Balls to the wall fraction of the
-    // duration at which the SDC crosses that marker's speed, then rounded down.
-    const REP_LENGTHS_MINUTES = {
-      r3min:  { minutes: 3,  restMinutes: 1 },
-      r6min:  { minutes: 6,  restMinutes: 1.25 },
-      r10min: { minutes: 10, restMinutes: 2 }
-    };
-
     const inputIds = [
       'ttDistance', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTemp', 'ttDew', 'ttSolar',
       'riegelExponent', 'woTemp', 'woDew', 'woSolar', 'units', 'outputStyle',
-      'sdcDPrime', 'sdcTTE', 'sdcRetention', 'sdcBallsToTheWall'
+      'sdcDPrime', 'sdcTTE', 'sdcRetention', 'sdcShowWko5Phases'
     ];
 
     function getNum(id, defaultVal = 0) {
@@ -840,7 +842,7 @@
     //   and retention inputs describe the athlete rather than any race day,
     //   and no weather (WBGT) or workout heat factor is ever applied here: the
     //   workout-environment heat factor used in sections 2 and 3 deliberately
-    //   does NOT reach this section. The SDC and the training markers therefore
+    //   does NOT reach this section. The SDC and the phase circles therefore
     //   describe what the runner could do in perfect weather; there is no
     //   separate hot-weather SDC.
     //
@@ -867,12 +869,25 @@
     //   is the weather-adjusted ITT duration. Because A(T) is linear in CS,
     //   the solve is closed form: CS = (V0 - An(T0)) / (Ae(T0) / CS).
     //
-    //   D' defaults to 150 m and TTE to 35 min (JSAMS 2022; see
-    //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext).
+    //   D' defaults to 150 m, TTE to 35 min (JSAMS 2022; see
+    //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext) and the
+    //   2h retention to 60%, a value typical of recreational runners.
     //
     //   Colours: the two bands are stacked, so they never overlap and each is
     //   drawn plain at its target tone: #cde6d1 aerobic (green, bottom) and
     //   #c0c5e1 anaerobic (blue, stacked on top).
+    //
+    //   PHASE CIRCLES: three yellow circles mark the extensive and intensive
+    //   phases relative to CS and TTE. They have no text label:
+    //     presto  at (TTE,       0.95 * CS)
+    //     vivace  at (1.1 * TTE, 0.90 * CS)
+    //     allegro at (1.2 * TTE, 0.85 * CS)
+    //   The circles are clipped by the plot like the curve, so one anchored
+    //   past 120 min is cut off at the right edge rather than hidden.
+    //
+    //   OPTIONAL WKO5 ARROWS: the two yellow numbered arrows are drawn only
+    //   when the "View WKO5 extensive (1), and intensive (2) phases" toggle is
+    //   checked; it is off by default.
     //
     //   The yellow "1" arrow: a right-pointing arrow spanning the first phase
     //   of the WKO5 model. Its geometry is fully specified and independent of
@@ -883,13 +898,11 @@
     //       well defined: the shaft's bottom sits at 85% of that speed and its
     //       top at 94%.
     //   The arrow is NOT positioned by searching for where the curve crosses
-    //   85%/94% of SDC(TTE). That search is a plot-domain query (see
-    //   sdcMinutesForSpeed) and it fails at high retention: the curve keeps
-    //   extending towards zero past the 120 min plot cutoff, so those crossings
-    //   can fall outside 2-120 min even though the arrow's own x and y anchors
-    //   remain valid. The arrow is therefore drawn whenever its own geometry is
-    //   valid (tip right of the shaft, positive y span), and never gated on a
-    //   curve crossing.
+    //   85%/94% of SDC(TTE): that curve keeps extending towards zero past the
+    //   120 min plot cutoff, so those crossings can fall outside 2-120 min even
+    //   though the arrow's own x and y anchors remain valid. The arrow is
+    //   therefore drawn whenever its own geometry is valid (tip right of the
+    //   shaft, positive y span), and never gated on a curve crossing.
     //
     //   The yellow "2" arrow: a right-pointing arrow. Its shaft runs from
     //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
@@ -923,7 +936,13 @@
       yTicks: [0, 5, 10, 15, 20, 25]
     };
 
-    const SDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 80, ballsToTheWall: 90 };
+    const SDC_DEFAULTS = { dPrime: 150, tte: 35, retention: 60 };
+
+    const SDC_PHASES = [
+      { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95 },
+      { name: 'vivace',  durationFactor: 1.15, speedFactor: 0.91 },
+      { name: 'allegro', durationFactor: 1.30, speedFactor: 0.87 }
+    ];
 
     function sdcAerobicFactor(tMinutes, tteMinutes, retentionFraction) {
       if (tMinutes <= tteMinutes) return 1;
@@ -943,40 +962,6 @@
              sdcAnaerobic(tMinutes, dPrimeMeters);
     }
 
-    // Duration at which the SDC crosses targetSpeed inside the plotted
-    // 2-120 min window. This is a PLOT-DOMAIN QUERY, not a statement about the
-    // underlying model: the curve itself continues past 120 min and tends
-    // towards zero, so a speed can be crossed far outside the visible range.
-    // A null result therefore means only "no crossing inside 2-120 min"; it
-    // does not mean the speed is unreachable or that any figure anchored on
-    // that speed is undefined.
-    //
-    // Within a rep cycle the anaerobic term is a negligible fraction of the
-    // aerobic one, so it is dropped and the aerobic formula is inverted
-    // exactly:
-    //
-    //   CS * (1 - (1-ret) * (log10(T) - log10(TTE)) / (log10(120) - log10(TTE))) = V
-    //   T = 10 ^ (log10(TTE) + (1 - V/CS) * (log10(120) - log10(TTE)) / (1 - ret))
-    //
-    // At or above CS that expression leaves [minMinutes, maxMinutes] (T <= TTE,
-    // where the curve is flat), so no crossing exists inside the plotted range.
-    // The same holds below the curve's right-hand end. Both return null.
-    // At high retention the curve is not monotonically decreasing near the
-    // right edge (the 1/T anaerobic term decays faster than the flattening
-    // aerobic term), so the right-hand-end test below is a domain guard on the
-    // plotted window only. Callers that need a position rather than a domain
-    // answer (such as arrow 1) must not gate on this function's null.
-    function sdcMinutesForSpeed(targetSpeed, cs, dPrimeMeters, tteMinutes, retentionFraction) {
-      if (!(cs > 0) || !(targetSpeed > 0)) return null;
-      if (targetSpeed >= cs) return null;
-      if (targetSpeed <= sdcSpeedAt(SDC.maxMinutes, cs, dPrimeMeters, tteMinutes, retentionFraction)) return null;
-
-      const logSpan = Math.log10(SDC.maxMinutes) - Math.log10(tteMinutes);
-      const minutes = Math.pow(10, Math.log10(tteMinutes) +
-        ((1 - targetSpeed / cs) / (1 - retentionFraction)) * logSpan);
-      return Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, minutes));
-    }
-
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, retentionFraction) {
       const anaerobicAtAnchor = sdcAnaerobic(ttMinutes, dPrimeMeters);
       const aerobicFactor = sdcAerobicFactor(ttMinutes, tteMinutes, retentionFraction);
@@ -988,12 +973,10 @@
       const dPrime = getNum('sdcDPrime', SDC_DEFAULTS.dPrime);
       const tte = getNum('sdcTTE', SDC_DEFAULTS.tte);
       const retentionPct = getNum('sdcRetention', SDC_DEFAULTS.retention);
-      const ballsToTheWallPct = getNum('sdcBallsToTheWall', SDC_DEFAULTS.ballsToTheWall);
       return {
         dPrime: Math.max(0, dPrime),
         tte: Math.max(0, tte),
-        retention: Math.min(1, Math.max(0.01, retentionPct / 100)),
-        ballsToTheWall: Math.min(1, Math.max(0.01, ballsToTheWallPct / 100))
+        retention: Math.min(1, Math.max(0.01, retentionPct / 100))
       };
     }
 
@@ -1009,7 +992,7 @@
       return el;
     }
 
-    function renderSDC(ttSeconds, ttMeters, options = {}) {
+    function renderSDC(ttSeconds, ttMeters) {
       const plot = document.getElementById('sdcPlot');
       if (!plot) return;
       plot.innerHTML = '';
@@ -1086,143 +1069,134 @@
         fill: SDC.anaerobicFill
       }));
 
-      const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.retention);
-      const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
-      const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
-
+      const showWko5Phases = !!document.getElementById('sdcShowWko5Phases')?.checked;
       const arrowLabels = [];
 
-      // The numbered arrows mark phases 1, 2 and 3 of the WKO5 seminars
-      // provided by Tim Cusick (https://www.youtube.com/watch?v=t9cMtn3pe8A)
-      // and Javier Sola (https://www.youtube.com/watch?v=06WUp51q6IM).
+      // The numbered arrows mark phases 1 and 2 of the WKO5 seminars provided
+      // by Tim Cusick (https://www.youtube.com/watch?v=t9cMtn3pe8A) and Javier
+      // Sola (https://www.youtube.com/watch?v=06WUp51q6IM). They are optional:
+      // the "View WKO5 extensive (1), and intensive (2) phases" toggle keeps
+      // them hidden by default.
       //
       // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
-      // section 4 methodology comment above. It deliberately does not consult
-      // sdcMinutesForSpeed: that function answers "where does the curve cross
-      // this speed inside the 2-120 min plot window?", which returns null once
-      // the crossing moves beyond 120 min at high retention. The curve carries
-      // on towards zero past the cutoff, so that null is not evidence that the
-      // arrow is undefined.
-      {
-        const arrowX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowStartMinutes));
-        const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowEndMinutes));
-        const shaftRightX = arrowX + (tipX - arrowX) * (1 - SDC.arrowHeadFraction);
+      // section 4 methodology comment above. It never searches for where the
+      // curve crosses its y-anchors: the curve carries on towards zero past the
+      // 120 min plot cutoff, so such a crossing may fall outside 2-120 min even
+      // though the arrow itself is perfectly defined.
+      if (showWko5Phases) {
+        const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.retention);
+        const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
+        const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
 
-        if (tipX > arrowX) {
-          const yTop = Math.max(plotTop, yScale(arrowHighSpeed));
-          const yBottom = Math.min(plotBottom, yScale(arrowLowSpeed));
+        {
+          const arrowX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowStartMinutes));
+          const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowEndMinutes));
+          const shaftRightX = arrowX + (tipX - arrowX) * (1 - SDC.arrowHeadFraction);
+
+          if (tipX > arrowX) {
+            const yTop = Math.max(plotTop, yScale(arrowHighSpeed));
+            const yBottom = Math.min(plotBottom, yScale(arrowLowSpeed));
+
+            if (yBottom > yTop) {
+              const yMid = (yTop + yBottom) / 2;
+              const halfShaft = (yBottom - yTop) / 2;
+              const halfHead = halfShaft * 1.9;
+
+              const arrowPoints = [
+                `${arrowX.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+                `${shaftRightX.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+                `${shaftRightX.toFixed(2)},${(yMid - halfHead).toFixed(2)}`,
+                `${tipX.toFixed(2)},${yMid.toFixed(2)}`,
+                `${shaftRightX.toFixed(2)},${(yMid + halfHead).toFixed(2)}`,
+                `${shaftRightX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`,
+                `${arrowX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
+              ].join(' ');
+
+              plotGroup.appendChild(sdcSvgElement('polygon', {
+                points: arrowPoints,
+                fill: SDC.arrowFill,
+                stroke: SDC.arrowStroke,
+                'stroke-width': 1,
+                'stroke-linejoin': 'round'
+              }));
+
+              const one = sdcSvgElement('text', {
+                x: ((arrowX + shaftRightX) / 2).toFixed(2),
+                y: yMid.toFixed(2),
+                'text-anchor': 'middle',
+                'dominant-baseline': 'central',
+                'font-size': Math.min(28, Math.max(10, halfShaft * 1.9)).toFixed(2),
+                'font-weight': '700',
+                'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fill: '#ffffff'
+              });
+              one.textContent = '1';
+              arrowLabels.push(one);
+            }
+          }
+        }
+
+        const arrow2CenterMinutes = inputs.tte - SDC.arrow2CenterOffsetMinutes;
+        const arrow2LeftDur = inputs.tte - SDC.arrow2LeftOffsetMinutes;
+        const arrow2RightDur = inputs.tte - SDC.arrow2RightOffsetMinutes;
+
+        if ([arrow2CenterMinutes, arrow2LeftDur, arrow2RightDur]
+          .every(t => t >= SDC.minMinutes && t <= SDC.maxMinutes)) {
+          const arrow2BaseSpeed = SDC.arrow2BaseFraction * cs;
+          const arrow2TopSpeed = SDC.arrow2TopFraction * cs;
+
+          const xLeft = xScale(arrow2RightDur);
+          const xRight = xScale(arrow2LeftDur);
+          const tipX = xScale(inputs.tte * SDC.arrow2TipMultiplier);
+          const yBottom = Math.max(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
+          const yTop = Math.min(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
 
           if (yBottom > yTop) {
             const yMid = (yTop + yBottom) / 2;
             const halfShaft = (yBottom - yTop) / 2;
             const halfHead = halfShaft * 1.9;
 
-            const arrowPoints = [
-              `${arrowX.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
-              `${shaftRightX.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
-              `${shaftRightX.toFixed(2)},${(yMid - halfHead).toFixed(2)}`,
+            const arrow2Points = [
+              `${xLeft.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+              `${xRight.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
+              `${xRight.toFixed(2)},${(yMid - halfHead).toFixed(2)}`,
               `${tipX.toFixed(2)},${yMid.toFixed(2)}`,
-              `${shaftRightX.toFixed(2)},${(yMid + halfHead).toFixed(2)}`,
-              `${shaftRightX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`,
-              `${arrowX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
+              `${xRight.toFixed(2)},${(yMid + halfHead).toFixed(2)}`,
+              `${xRight.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`,
+              `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
             ].join(' ');
 
             plotGroup.appendChild(sdcSvgElement('polygon', {
-              points: arrowPoints,
+              points: arrow2Points,
               fill: SDC.arrowFill,
               stroke: SDC.arrowStroke,
               'stroke-width': 1,
               'stroke-linejoin': 'round'
             }));
 
-            const one = sdcSvgElement('text', {
-              x: ((arrowX + shaftRightX) / 2).toFixed(2),
+            const two = sdcSvgElement('text', {
+              x: ((xLeft + xRight) / 2).toFixed(2),
               y: yMid.toFixed(2),
               'text-anchor': 'middle',
               'dominant-baseline': 'central',
-              'font-size': Math.min(28, Math.max(10, halfShaft * 1.9)).toFixed(2),
+              'font-size': Math.min(48, Math.max(10, halfShaft * 1.9)).toFixed(2),
               'font-weight': '700',
               'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fill: '#ffffff'
             });
-            one.textContent = '1';
-            arrowLabels.push(one);
+            two.textContent = SDC.arrow2Label;
+            arrowLabels.push(two);
           }
         }
       }
 
-      const arrow2CenterMinutes = inputs.tte - SDC.arrow2CenterOffsetMinutes;
-      const arrow2LeftDur = inputs.tte - SDC.arrow2LeftOffsetMinutes;
-      const arrow2RightDur = inputs.tte - SDC.arrow2RightOffsetMinutes;
-
-      if ([arrow2CenterMinutes, arrow2LeftDur, arrow2RightDur]
-        .every(t => t >= SDC.minMinutes && t <= SDC.maxMinutes)) {
-        const arrow2BaseSpeed = SDC.arrow2BaseFraction * cs;
-        const arrow2TopSpeed = SDC.arrow2TopFraction * cs;
-
-        const xLeft = xScale(arrow2RightDur);
-        const xRight = xScale(arrow2LeftDur);
-        const tipX = xScale(inputs.tte * SDC.arrow2TipMultiplier);
-        const yBottom = Math.max(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
-        const yTop = Math.min(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
-
-        if (yBottom > yTop) {
-          const yMid = (yTop + yBottom) / 2;
-          const halfShaft = (yBottom - yTop) / 2;
-          const halfHead = halfShaft * 1.9;
-
-          const arrow2Points = [
-            `${xLeft.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
-            `${xRight.toFixed(2)},${(yMid - halfShaft).toFixed(2)}`,
-            `${xRight.toFixed(2)},${(yMid - halfHead).toFixed(2)}`,
-            `${tipX.toFixed(2)},${yMid.toFixed(2)}`,
-            `${xRight.toFixed(2)},${(yMid + halfHead).toFixed(2)}`,
-            `${xRight.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`,
-            `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
-          ].join(' ');
-
-          plotGroup.appendChild(sdcSvgElement('polygon', {
-            points: arrow2Points,
-            fill: SDC.arrowFill,
-            stroke: SDC.arrowStroke,
-            'stroke-width': 1,
-            'stroke-linejoin': 'round'
-          }));
-
-          const two = sdcSvgElement('text', {
-            x: ((xLeft + xRight) / 2).toFixed(2),
-            y: yMid.toFixed(2),
-            'text-anchor': 'middle',
-            'dominant-baseline': 'central',
-            'font-size': Math.min(48, Math.max(10, halfShaft * 1.9)).toFixed(2),
-            'font-weight': '700',
-            'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fill: '#ffffff'
-          });
-          two.textContent = SDC.arrow2Label;
-          arrowLabels.push(two);
-        }
-      }
-
-      const markers = (options.trainingPaces || [])
-        .map(marker => ({
-          minutes: marker.minutes,
-          restMinutes: marker.restMinutes || 0,
-          speed: marker.speed
-        }))
-        .filter(marker => marker.speed > 0)
-        .sort((a, b) => a.minutes - b.minutes);
-
-      markers.forEach(marker => {
-        const cycle = marker.minutes + marker.restMinutes;
-        const curveMinutes = sdcMinutesForSpeed(marker.speed, cs, inputs.dPrime, inputs.tte, inputs.retention);
-        if (curveMinutes === null) return;
-        const maxMinutes = inputs.ballsToTheWall * curveMinutes;
-        const reps = Math.floor(maxMinutes / cycle);
-        const minutes = Math.max(SDC.minMinutes, reps * cycle);
+      // The phase circles are always drawn. They stay inside the clip group,
+      // so one anchored past 120 min is cut off at the right edge rather than
+      // hidden (see the section 4 methodology comment above).
+      SDC_PHASES.forEach(phase => {
         plotGroup.appendChild(sdcSvgElement('circle', {
-          cx: xScale(minutes).toFixed(2),
-          cy: yScale(Math.min(marker.speed, SDC.maxSpeed)).toFixed(2),
+          cx: xScale(inputs.tte * phase.durationFactor).toFixed(2),
+          cy: yScale(Math.min(cs * phase.speedFactor, SDC.maxSpeed)).toFixed(2),
           r: 5,
           fill: SDC.trainingMarker,
           stroke: '#8a7300',
@@ -1483,13 +1457,7 @@
 
       // Section 4 is perfect-weather only: pass the ideal (already
       // weather-adjusted) ITT and VDOT, and deliberately not woHeatFactor.
-      renderSDC(idealTtSec, ttDistance, {
-        trainingPaces: Object.keys(REP_LENGTHS_MINUTES).map(key => ({
-          minutes: REP_LENGTHS_MINUTES[key].minutes,
-          restMinutes: REP_LENGTHS_MINUTES[key].restMinutes,
-          speed: speedValue(vdotVelocityForDuration(idealVdot, PACE_DURATIONS[key]), 1.0, getUnitPrefs().units)
-        }))
-      });
+      renderSDC(idealTtSec, ttDistance);
 
       saveState();
     }
@@ -1513,6 +1481,11 @@
         if (!raw) return;
         const data = JSON.parse(raw);
         inputIds.forEach(id => {
+          if (id === 'sdcShowWko5Phases') {
+            const box = document.getElementById(id);
+            if (box) box.checked = (data[id] === 'on' || data[id] === 'true');
+            return;
+          }
           if (data[id] !== undefined && data[id] !== null && data[id] !== "") {
             const el = document.getElementById(id);
             if (el) el.value = data[id];
