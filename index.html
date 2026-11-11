@@ -940,7 +940,12 @@
 
     const SDC_DEFAULTS = { dPrime: 150, tte: 35, decay: 20 };
 
-    const SDC_PHASES = [
+    //   Training intensities and their time-in-zone (TiZ) and speed targets
+    //   for a Norwegian-style base training plan, comparable to WKO5's Phase 1
+    //   "Extensive Aerobic" (the yellow "1" arrow span, not the "2" intensive
+    //   span): durationFactor is TiZ as a multiple of TTE, speedFactor is the
+    //   speed as a fraction of CS.
+    const SDC_TRAINING_SPEED_AND_DURATION = [
       { name: 'presto',  durationFactor: 1.00, speedFactor: 0.95, fill: '#ff7500', stroke: '#a82d00' },
       { name: 'vivace',  durationFactor: 1.15, speedFactor: 0.91, fill: '#ffa500', stroke: '#a82d00' },
       { name: 'allegro', durationFactor: 1.32, speedFactor: 0.87, fill: '#ffc500', stroke: '#a82d00' }
@@ -1188,10 +1193,7 @@
         }
       }
 
-      // The phase circles are always drawn. They stay inside the clip group,
-      // so one anchored past 180 min is cut off at the right edge rather than
-      // hidden (see the section 4 methodology comment above).
-      SDC_PHASES.forEach(phase => {
+      SDC_TRAINING_SPEED_AND_DURATION.forEach(phase => {
         plotGroup.appendChild(sdcSvgElement('circle', {
           cx: xScale(inputs.tte * phase.durationFactor).toFixed(2),
           cy: yScale(Math.min(cs * phase.speedFactor, SDC.maxSpeed)).toFixed(2),
