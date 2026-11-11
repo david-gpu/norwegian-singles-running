@@ -874,12 +874,22 @@
     //   drawn plain at its target tone: #cde6d1 aerobic (green, bottom) and
     //   #c0c5e1 anaerobic (blue, stacked on top).
     //
-    //   The yellow "1" arrow: a right-pointing arrow drawn to the right of the
-    //   curve at the height of TTE. Taking SDC(TTE) as the curve speed at TTE,
-    //   the shaft's bottom sits at 85% of that speed and its top at 94%. The
-    //   arrow starts just right of wherever the curve crosses those two
-    //   speeds (the lower speed crosses furthest right, so that crossing sets
-    //   the x), which places it to the right of the curve at those heights.
+    //   The yellow "1" arrow: a right-pointing arrow spanning the first phase
+    //   of the WKO5 model. Its geometry is fully specified and independent of
+    //   the retention value:
+    //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
+    //       the plotted 2-120 min domain.
+    //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
+    //       well defined: the shaft's bottom sits at 85% of that speed and its
+    //       top at 94%.
+    //   The arrow is NOT positioned by searching for where the curve crosses
+    //   85%/94% of SDC(TTE). That search is a plot-domain query (see
+    //   sdcMinutesForSpeed) and it fails at high retention: the curve keeps
+    //   extending towards zero past the 120 min plot cutoff, so those crossings
+    //   can fall outside 2-120 min even though the arrow's own x and y anchors
+    //   remain valid. The arrow is therefore drawn whenever its own geometry is
+    //   valid (tip right of the shaft, positive y span), and never gated on a
+    //   curve crossing.
     //
     //   The yellow "2" arrow: a right-pointing arrow. Its shaft runs from
     //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
@@ -933,9 +943,17 @@
              sdcAnaerobic(tMinutes, dPrimeMeters);
     }
 
-    // Duration at which the SDC crosses targetSpeed. Within a rep cycle the
-    // anaerobic term is a negligible fraction of the aerobic one, so it is
-    // dropped and the aerobic formula is inverted exactly:
+    // Duration at which the SDC crosses targetSpeed inside the plotted
+    // 2-120 min window. This is a PLOT-DOMAIN QUERY, not a statement about the
+    // underlying model: the curve itself continues past 120 min and tends
+    // towards zero, so a speed can be crossed far outside the visible range.
+    // A null result therefore means only "no crossing inside 2-120 min"; it
+    // does not mean the speed is unreachable or that any figure anchored on
+    // that speed is undefined.
+    //
+    // Within a rep cycle the anaerobic term is a negligible fraction of the
+    // aerobic one, so it is dropped and the aerobic formula is inverted
+    // exactly:
     //
     //   CS * (1 - (1-ret) * (log10(T) - log10(TTE)) / (log10(120) - log10(TTE))) = V
     //   T = 10 ^ (log10(TTE) + (1 - V/CS) * (log10(120) - log10(TTE)) / (1 - ret))
@@ -943,6 +961,11 @@
     // At or above CS that expression leaves [minMinutes, maxMinutes] (T <= TTE,
     // where the curve is flat), so no crossing exists inside the plotted range.
     // The same holds below the curve's right-hand end. Both return null.
+    // At high retention the curve is not monotonically decreasing near the
+    // right edge (the 1/T anaerobic term decays faster than the flattening
+    // aerobic term), so the right-hand-end test below is a domain guard on the
+    // plotted window only. Callers that need a position rather than a domain
+    // answer (such as arrow 1) must not gate on this function's null.
     function sdcMinutesForSpeed(targetSpeed, cs, dPrimeMeters, tteMinutes, retentionFraction) {
       if (!(cs > 0) || !(targetSpeed > 0)) return null;
       if (targetSpeed >= cs) return null;
@@ -1066,15 +1089,21 @@
       const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.retention);
       const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
       const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
-      const lowMinutes = sdcMinutesForSpeed(arrowLowSpeed, cs, inputs.dPrime, inputs.tte, inputs.retention);
-      const highMinutes = sdcMinutesForSpeed(arrowHighSpeed, cs, inputs.dPrime, inputs.tte, inputs.retention);
 
       const arrowLabels = [];
 
       // The numbered arrows mark phases 1, 2 and 3 of the WKO5 seminars
       // provided by Tim Cusick (https://www.youtube.com/watch?v=t9cMtn3pe8A)
       // and Javier Sola (https://www.youtube.com/watch?v=06WUp51q6IM).
-      if (lowMinutes !== null && highMinutes !== null) {
+      //
+      // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
+      // section 4 methodology comment above. It deliberately does not consult
+      // sdcMinutesForSpeed: that function answers "where does the curve cross
+      // this speed inside the 2-120 min plot window?", which returns null once
+      // the crossing moves beyond 120 min at high retention. The curve carries
+      // on towards zero past the cutoff, so that null is not evidence that the
+      // arrow is undefined.
+      {
         const arrowX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowStartMinutes));
         const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowEndMinutes));
         const shaftRightX = arrowX + (tipX - arrowX) * (1 - SDC.arrowHeadFraction);
