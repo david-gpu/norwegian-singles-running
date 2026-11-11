@@ -1355,16 +1355,18 @@
 
       plotGroup.appendChild(sdcSvgElement('path', {
         d: bandPath(() => 0, totalAt),
-        fill: 'url(#sdcZoneGradient)'
+        fill: sdcColorToHex(SDC_PALETTE.training)
       }));
 
       // The gray area is the area under the SDC shifted down by a constant
-      // amount, so its top edge sits just below the curve at TTE.
+      // amount, so its top edge sits just below the curve at TTE. The colour
+      // band is the strip between that shifted curve and the curve itself, so
+      // it hugs the curve over the gray.
       const trainingShift = (1 - SDC_ZONE.trainingTopFraction) * totalAt(inputs.tte);
       const trainingCeilingAt = t => Math.max(0, totalAt(t) - trainingShift);
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(() => 0, trainingCeilingAt),
-        fill: sdcColorToHex(SDC_PALETTE.training)
+        d: bandPath(trainingCeilingAt, totalAt),
+        fill: 'url(#sdcZoneGradient)'
       }));
 
       const arrowGroup = sdcSvgElement('g', {});
