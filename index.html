@@ -1103,35 +1103,29 @@
     //   question an athlete asks about a duration:
     //
     //   INTENSITY BAND: the feathered strip between the top of the grey slab
-    //   and the SDC. Its vertical extent marks the duration x intensity
-    //   regions in which training actually takes place: the fast edge is the
-    //   curve (training at or above the curve is unsustainable), the slow
-    //   edge is the top of the grey slab (slower than that is junk volume),
-    //   so the strip is "the intensities, at each duration, that an athlete
-    //   realistically trains at".
+    //   and the SDC that marks the duration and intensity regions in which
+    //   training actually takes place. Faster than that causes fatigue and
+    //   even exhaustion (the SDC), and slower than that is often called
+    //   "junk miles" or "the gray zone".
     //
     //   FREQUENCY COLOURS: the colour of the band, keyed on duration alone,
-    //   says how often and how much volume is trained in each region. It is a
-    //   map of training frequency, not of difficulty: red where training is
-    //   almost never performed, golden where the bulk of the volume lands,
-    //   calm green where training continues but thins out. The vertical
-    //   position inside the band changes nothing about the colour.
-    //
-    //   THE GOLDEN ZONE: the region of the band in the neighbourhood of TTE
-    //   (the extensive-phase training circles, anchored on presto below and
-    //   allegro above) painted golden is Bakken's "golden zone": the
-    //   intensities and durations where the bulk of productive volume sits.
-    //   Registered and above it the band turns warm orange then red; well
-    //   below it the band turns green-yellow then green.
+    //   tells us how often and how much volume is trained in each region.
+    //   It is not meant to represent difficulty, or anything else.
+    //   Red where training is almost never performed, and when it is it's
+    //   in very small amounts. Golden the moderately hard region in the
+    //   neighbourhood of TTE that Marius Bakken refers to as the "golden zone",
+    //   and Cusick refers to as the "Phase 1: Extensive Aerobic" region.
+    //   It brings important adaptations that raise your critical speed (CS),
+    //   but amateurs can only train here one to three times a week, or else
+    //   chronic fatigue will creep. The safe green zone is where the vast majority
+    //   of the training volume and frequency happens. As you train more in that
+    //   area, your durability will increase, and that will cause your
+    //   Decay at 2x TTE (%) to gradually lower, which flattens your SDC.
     //
     //   The remaining layers:
     //     - the opaque gray slab fills from the bottom of the plot up to the
-    //       area under the curve shifted down by a constant amount, marking
-    //       the "training gray" band endurance coaches warn about: fast
-    //       enough to be tiring, too slow to make you faster. Its top edge is
-    //       held just below the curve's speed at TTE, so the colours keep a
-    //       constant band hugging the curve at every duration and the grey
-    //       reads as the floor of the chart;
+    //       area under the curve shifted down by a constant amount. This
+    //       is not where you need to be training.
     //     - the Cusick & Sola arrows name the modelled phases over the band,
     //       tinted to the colour it shows where they start, and sit beneath
     //       the training circles so the circles stay readable over them;
@@ -1149,50 +1143,20 @@
     //   intensive (2) phases" toggle is checked (the toggle itself is hidden
     //   under Bakken & Copeland); it is off by default.
     //
-    //   The yellow "1" arrow: a right-pointing arrow spanning the first phase
-    //   of the Cusick & Sola model. Its geometry is fully specified and
-    //   independent of the decay value:
-    //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
-    //       the plotted 3-180 min domain.
-    //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
-    //       well defined: the shaft's bottom sits at 85% of that speed and its
-    //       top at 94%.
-    //   The arrow is NOT positioned by searching for where the curve crosses
-    //   85%/94% of SDC(TTE): that curve keeps extending towards zero past the
-    //   180 min plot cutoff, so those crossings can fall outside 3-180 min even
-    //   though the arrow's own x and y anchors remain valid. The arrow is
-    //   therefore drawn whenever its own geometry is valid (tip right of the
+    //   The yellow "Phase 1: Extensive Aerobic" arrow: a right-pointing arrow
+    //   spanning the first phase of the Cusick & Sola model. This arrow
+    //   is drawn whenever its own geometry is valid (tip right of the
     //   shaft, positive y span), and never gated on a curve crossing.
     //
-    //   The yellow "2" arrow: a right-pointing arrow. Its shaft runs from
-    //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
-    //   95% of FTP and its top at 105% of FTP (FTP being the aerobic plateau
-    //   speed CS, not the SDC at any duration), and its tip reaches 1.5 * TTE.
-    //   Cusick & Sola's prestissimo is pinned at this arrow's rectangle center:
-    //   x = the log-axis midpoint of TTE-20:00..TTE-15:00, i.e. the geometric
-    //   mean of those durations (~TTE-17:45, close to but not exactly the
-    //   arithmetic TTE-17:50), y = the midpoint of 95%..105% of CS = CS exactly.
+    //   The orange "Phase 2: Intensive Aerobic" arrow: another right-pointing
+    //   arrow. Cusick & Sola's prestissimo is pinned at this arrow's rectangle center.
     //   It is drawn as a training circle (so it hovers) independently of the
     //   arrow toggle.
     //
-    //   TRAINING CIRCLES: buildTrainingModel places each method's circles at
-    //   its target speeds, weather-adjusted (see above), and at a duration
-    //   that is a fixed fraction of the SDC's duration at that same speed, so
-    //   each is at a shorter duration than the curve at its own speed. The
-    //   fraction is anchored on presto, which sits at TTE: ratio =
-    //   SDC_duration_at(presto speed) / TTE, which is always greater than 1.
-    //   Every other tempo circle takes SDC_duration_at(its speed) / ratio.
-    //   * Bakken & Copeland has four tempo circles: prestissimo (the 25-minute
-    //     race pace) at a fixed 25 min x position, excluded from the anchor,
-    //     and presto / vivace / allegro placed by the ratio.
-    //   * Cusick & Sola has four tempo circles, all speedFactor x CS: presto /
-    //     vivace / allegro placed by the ratio, and prestissimo (1.00 x CS) at
-    //     the center of arrow #2. presto is the anchor.
-    //   * andante is not a tempo circle: it is drawn separately as the
-    //     SDC.andanteEasyFactor ellipse from andanteShortMultiplier to
-    //     andanteLongMultiplier x TTE, identical for either method.
-    //   Circles outside the 3-180 min domain are clipped like the curve.
-
+    //   The safe end of the frequency colours is the easy run's own starting
+    //   duration, drawn from the same buildAndante values as the ellipse, not
+    //   from the extensive-phase circles.
+    //
     //   The only place chart colours are declared. OKLCH anchors keep the
     //   frequency-colour ramp perceptually even (equal steps look like equal
     //   steps) and keep the high-frequency stretch of the band the same hue as
@@ -1223,10 +1187,13 @@
     //   the left edge of Cusick & Sola's arrow #2, so the red-to-amber turn
     //   marks exactly where the intensive phase begins. It is assigned from
     //   SDC.arrow2RightOffsetMinutes below, not restated here.
+    //   The green-yellow anchor is a multiple of allegro. Safe green starts at
+    //   andante's own fast end instead, resolved from the same buildAndante
+    //   values the ellipse is drawn from, so the band's safe end and the
+    //   ellipse always agree about where easy running begins.
     const SDC_FREQUENCY_COLOR = {
       warmOrangeLead: 5,
       greenYellowFactor: 1.2,
-      safeFactor: 2,
       intensityBandTopFraction: 0.85,
       arrowTintLead: 1.05
     };
@@ -1560,23 +1527,37 @@
     //   The gradient and the phase-arrow tints both resolve their colours from
     //   these same anchors, so an arrow and the band it names can never
     //   disagree at any weather or ratio.
-    function sdcFrequencyColorAnchors(inputs, circleDurations) {
+    //
+    //   Only the safeGreen anchor is andante's: it starts where the andante
+    //   ellipse starts, resolved from the same buildAndante values the ellipse
+    //   is drawn from, so the band's "safe" end and the ellipse always agree
+    //   about where easy running begins. greenYellow keeps its own
+    //   greenYellowFactor multiple of allegro, so the transition into the easy
+    //   range is unchanged.
+    function sdcFrequencyColorAnchors(inputs, layout) {
       const { tte } = inputs;
       // The golden stretch spans the extensive-phase training circles: it
       // opens at presto and closes at allegro. Resolve those by tempo rather
       // than by list ends, since Cusick leads with a prestissimo circle.
+      const circleDurations = layout.circles;
       const presto = (circleDurations.find(c => c.tempo === 'presto')
         ?? circleDurations[0]).durationMin;
       const allegro = (circleDurations.find(c => c.tempo === 'allegro')
         ?? circleDurations[circleDurations.length - 1]).durationMin;
+      const greenYellow = allegro * SDC_FREQUENCY_COLOR.greenYellowFactor;
+      //   andante's fast end can sit below the plotted domain (short TTE); the
+      //   ramp clamps it onto the axis, so it is held above the greenYellow
+      //   anchor to keep the ramp from inverting. The ellipse is clipped rather
+      //   than clamped, which is what the "inDomain" guard already does.
+      const safeGreen = Math.max(greenYellow, layout.andante.shortDurationMin);
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.dangerRed },
         { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.cautionOrangeRed },
         { t: presto - SDC_FREQUENCY_COLOR.warmOrangeLead, color: SDC_PALETTE.warmOrange },
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
-        { t: allegro * SDC_FREQUENCY_COLOR.greenYellowFactor, color: SDC_PALETTE.greenYellow },
-        { t: allegro * SDC_FREQUENCY_COLOR.safeFactor, color: SDC_PALETTE.safeGreen },
+        { t: greenYellow, color: SDC_PALETTE.greenYellow },
+        { t: safeGreen, color: SDC_PALETTE.safeGreen },
         { t: SDC.maxMinutes, color: SDC_PALETTE.safeGreen }
       ];
     }
@@ -1585,8 +1566,8 @@
     //   clamped to the plotted domain and resolved on the log axis, so the
     //   ramp never inverts, and the stops are interpolated in OKLCH so equal
     //   apparent steps read as equal steps between the declared colours.
-    function sdcFrequencyColorRamp(inputs, circleDurations) {
-      const anchors = sdcFrequencyColorAnchors(inputs, circleDurations)
+    function sdcFrequencyColorRamp(inputs, layout) {
+      const anchors = sdcFrequencyColorAnchors(inputs, layout)
         .map(anchor => ({
           offset: Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, anchor.t))))),
           color: anchor.color
@@ -1770,7 +1751,9 @@
         gradientUnits: 'userSpaceOnUse',
         x1: plotLeft, x2: plotRight, y1: plotTop, y2: plotTop
       });
-      const frequencyColorRamp = sdcFrequencyColorRamp(inputs, circleDurations);
+      const frequencyColorRamp = sdcFrequencyColorRamp(inputs, {
+        circles: circleDurations, andante: model.andante
+      });
       sdcFrequencyColorStops(frequencyColorRamp).forEach(stop => {
         frequencyColorGradient.appendChild(sdcSvgElement('stop', {
           offset: `${(stop.offset * 100).toFixed(3)}%`,
