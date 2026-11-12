@@ -2066,6 +2066,15 @@
         visibility: 'hidden'
       });
       svg.appendChild(hoverLine);
+
+      const hoverLineH = sdcSvgElement('line', {
+        x1: plotLeft, x2: plotRight, y1: plotBottom, y2: plotBottom,
+        stroke: SDC_PALETTE.hover,
+        'stroke-width': 1,
+        'stroke-dasharray': '3 3',
+        visibility: 'hidden'
+      });
+      svg.appendChild(hoverLineH);
       plot.appendChild(svg);
 
       const tooltip = document.createElement('div');
@@ -2106,8 +2115,8 @@
         const plotRect = plot.getBoundingClientRect();
         const flip = pointerX > plotRect.width * 0.7;
         tooltip.style.left = `${pointerX + (flip ? -12 : 12)}px`;
-        tooltip.style.top = `${Math.max(4, pointerY - 10)}px`;
-        tooltip.style.transform = flip ? 'translateX(-100%)' : 'none';
+        tooltip.style.top = `${pointerY - 20}px`;
+        tooltip.style.transform = flip ? 'translate(-100%, -100%)' : 'translateY(-100%)';
       };
 
       const update = event => {
@@ -2131,6 +2140,11 @@
         hoverLine.setAttribute('x2', lineX.toFixed(2));
         hoverLine.setAttribute('visibility', 'visible');
 
+        const lineY = plotBottom - cursorFraction * (plotBottom - plotTop);
+        hoverLineH.setAttribute('y1', lineY.toFixed(2));
+        hoverLineH.setAttribute('y2', lineY.toFixed(2));
+        hoverLineH.setAttribute('visibility', 'visible');
+
         showTip(minutes, cursorSpeed, total);
 
         const plotRect = plot.getBoundingClientRect();
@@ -2146,6 +2160,7 @@
           hoverLine.setAttribute('x1', circleX.toFixed(2));
           hoverLine.setAttribute('x2', circleX.toFixed(2));
           hoverLine.setAttribute('visibility', 'visible');
+          hoverLineH.setAttribute('visibility', 'hidden');
 
           const aerobic = cs * sdcAerobicFactor(circle.durationMin, inputs.tte, inputs.decay);
           const anaerobic = sdcAnaerobic(circle.durationMin, inputs.dPrime);
@@ -2160,6 +2175,7 @@
         circleEl.addEventListener('pointerdown', show);
         circleEl.addEventListener('pointerleave', () => {
           hoverLine.setAttribute('visibility', 'hidden');
+          hoverLineH.setAttribute('visibility', 'hidden');
           tooltip.style.visibility = 'hidden';
         });
       });
@@ -2174,6 +2190,7 @@
           hoverLine.setAttribute('x1', midX.toFixed(2));
           hoverLine.setAttribute('x2', midX.toFixed(2));
           hoverLine.setAttribute('visibility', 'visible');
+          hoverLineH.setAttribute('visibility', 'hidden');
 
           tooltip.textContent = '';
           [
@@ -2203,6 +2220,7 @@
         andanteEl.addEventListener('pointerdown', show);
         andanteEl.addEventListener('pointerleave', () => {
           hoverLine.setAttribute('visibility', 'hidden');
+          hoverLineH.setAttribute('visibility', 'hidden');
           tooltip.style.visibility = 'hidden';
         });
       }
@@ -2219,6 +2237,7 @@
       overlay.addEventListener('pointerdown', update);
       overlay.addEventListener('pointerleave', () => {
         hoverLine.setAttribute('visibility', 'hidden');
+        hoverLineH.setAttribute('visibility', 'hidden');
         tooltip.style.visibility = 'hidden';
       });
     }
