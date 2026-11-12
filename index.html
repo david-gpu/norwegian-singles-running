@@ -336,8 +336,9 @@
       display: inline-block;
     }
 
-    /* Legend swatches mirror the plot's layer order: training-volume bands,
-       the gray training zone, the athlete's curve, and their race result. */
+    /* Legend swatches mirror the plot's layer order: the intensity band with
+       its frequency colours, the gray training zone, the athlete's curve, and
+       their race result. */
     .sdc-swatch-volume {
       background-image: linear-gradient(90deg, #9b1e22, #c15627, #f3ba25, #c1cf5c, #4eb068);
     }
@@ -1100,13 +1101,30 @@
     //
     //   VISUAL DESIGN: the plot is built in layers, each answering one
     //   question an athlete asks about a duration:
-    //     - the duration-keyed colour bands show how much training volume is
-    //       actually run at each duration: almost none below exhaustion, then
-    //       the bulk of it around and just past the training circles, where
-    //       Bakken's golden zone sits. The colour runs red at the durations we
-    //       almost never train through, golden at the ones we train most, and
-    //       out to a calm green further out, so the strip under the curve
-    //       reads as a frequency map rather than a difficulty scale;
+    //
+    //   INTENSITY BAND: the feathered strip between the top of the grey slab
+    //   and the SDC. Its vertical extent marks the duration x intensity
+    //   regions in which training actually takes place: the fast edge is the
+    //   curve (training at or above the curve is unsustainable), the slow
+    //   edge is the top of the grey slab (slower than that is junk volume),
+    //   so the strip is "the intensities, at each duration, that an athlete
+    //   realistically trains at".
+    //
+    //   FREQUENCY COLOURS: the colour of the band, keyed on duration alone,
+    //   says how often and how much volume is trained in each region. It is a
+    //   map of training frequency, not of difficulty: red where training is
+    //   almost never performed, golden where the bulk of the volume lands,
+    //   calm green where training continues but thins out. The vertical
+    //   position inside the band changes nothing about the colour.
+    //
+    //   THE GOLDEN ZONE: the region of the band in the neighbourhood of TTE
+    //   (the extensive-phase training circles, anchored on presto below and
+    //   allegro above) painted golden is Bakken's "golden zone": the
+    //   intensities and durations where the bulk of productive volume sits.
+    //   Registered and above it the band turns warm orange then red; well
+    //   below it the band turns green-yellow then green.
+    //
+    //   The remaining layers:
     //     - the opaque gray slab fills from the bottom of the plot up to the
     //       area under the curve shifted down by a constant amount, marking
     //       the "training gray" band endurance coaches warn about: fast
@@ -1114,11 +1132,11 @@
     //       held just below the curve's speed at TTE, so the colours keep a
     //       constant band hugging the curve at every duration and the grey
     //       reads as the floor of the chart;
-    //     - the Cusick & Sola arrows name the modelled phases over the volume
-    //       bands, tinted to the band they start on, and sit beneath the
-    //       training circles so the circles stay readable over them;
+    //     - the Cusick & Sola arrows name the modelled phases over the band,
+    //       tinted to the colour it shows where they start, and sit beneath
+    //       the training circles so the circles stay readable over them;
     //     - the bright red curve is the athlete's own limit, the one line the
-    //       bands and the gray area are anchored to;
+    //       band and the gray area are anchored to;
     //     - the ITT star is the single measured data point, drawn straight
     //       after the curve it was fitted to; because it is inside the plot
     //       group it is clipped to the plot area, like the curve itself;
@@ -1176,8 +1194,9 @@
     //   Circles outside the 3-180 min domain are clipped like the curve.
 
     //   The only place chart colours are declared. OKLCH anchors keep the
-    //   volume ramp perceptually even (equal steps look like equal steps) and
-    //   keep the high-volume band the same hue as the Cusick & Sola arrows.
+    //   frequency-colour ramp perceptually even (equal steps look like equal
+    //   steps) and keep the high-frequency stretch of the band the same hue as
+    //   the Cusick & Sola arrows.
     const SDC_PALETTE = {
       danger:      'oklch(0.45 0.16 25)',
       caution:     'oklch(0.58 0.15 42)',
@@ -1194,26 +1213,27 @@
       hover:       '#8a8a8a'
     };
 
-    //   Where the volume ramp turns, measured from the athlete's own
-    //   landmarks: the bands read as training frequency, peaking in the
-    //   golden zone spanning the training circles and declining well past
-    //   them.
-    const SDC_ZONE = {
+    //   Where the frequency-colour ramp turns, measured from the athlete's own
+    //   landmarks: the intensity band reads as training frequency, peaking in
+    //   the golden zone spanning the extensive-phase training circles and
+    //   declining well past them. The leads and factors are constants because
+    //   every one of them is a training role, not a fixed clock time.
+    const SDC_FREQUENCY_COLOR = {
       cautionLead: 15,
       warmOrangeLead: 5,
       greenYellowFactor: 1.2,
       safeFactor: 2,
-      trainingTopFraction: 0.85,
+      intensityBandTopFraction: 0.85,
       arrowTintLead: 1.05
     };
 
     //   The circles are drawn as outlines of the golden zone, dimmed so they
-    //   annotate the band without competing with the curve.
-    SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
+    //   annotate the intensity band without competing with the curve.
+    SDC_FREQUENCY_COLOR.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
 
     //   andante's ellipse is stroked in the safe green, dimmed to keep it a
     //   quiet annotation while still reading as the "safe" end of the ramp.
-    SDC_ZONE.andanteOutline = sdcScaleOklchLightness(SDC_PALETTE.safeGreen, 0.75);
+    SDC_FREQUENCY_COLOR.andanteOutline = sdcScaleOklchLightness(SDC_PALETTE.safeGreen, 0.75);
 
     const SDC = {
       minMinutes: 3,
@@ -1236,7 +1256,7 @@
       andanteLongMultiplier: 4,
       andanteEllipseHalfWidth: 9,
       trainingCircleRadius: 5,
-      bandBlurRadius: 4,
+      intensityBandBlurRadius: 4,
       trainingCircleMinRatio: 1.001,
       xTicks: [3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
       yTicks: [0, 5, 10, 15, 20, 25],
@@ -1334,9 +1354,10 @@
       };
     }
 
-    //   OKLCH -> sRGB conversion, so the band gradient is blended in a
-    //   perceptually uniform space in every browser rather than inheriting
-    //   whatever interpolation a particular SVG engine happens to use.
+    //   OKLCH -> sRGB conversion, so the frequency-colour gradient is blended
+    //   in a perceptually uniform space in every browser rather than
+    //   inheriting whatever interpolation a particular SVG engine happens to
+    //   use.
     function sdcOklchToSrgb(l, c, hDeg) {
       const h = (hDeg * Math.PI) / 180;
       const a = c * Math.cos(h);
@@ -1512,38 +1533,53 @@
       };
     }
 
-    //   The anchor durations of the volume ramp, in minutes: training is rare
-    //   up to exhaustion, peaks through the training circles (Bakken's golden
-    //   zone) and tapers off long after them. The gradient and the phase-arrow
-    //   tints both resolve their colours from these same anchors, so an arrow
-    //   and the band it names can never disagree at any weather or ratio.
-    function sdcZoneAnchors(inputs, circleDurations) {
+    //   FREQUENCY COLOURS: the horizontal colour ramp the IntensityBand is
+    //   painted with. It encodes training frequency and volume against
+    //   duration: how often an athlete runs in each duration region, and how
+    //   much of the weekly volume lands there. It is not a difficulty, pace or
+    //   effort scale. The anchors below are the athlete's own landmarks rather
+    //   than fixed minutes, so the golden stretch of the ramp (Bakken's
+    //   "golden zone") always spans the same training role even when TTE,
+    //   critical speed or the chosen method move every duration on the plot.
+    //
+    //   What each colour means:
+    //     - danger and caution: the durations the athlete never or rarely
+    //       trains, at or above the curve and around or above registration;
+    //     - warmOrange: the transitional build towards the golden zone;
+    //     - golden: the golden zone itself, where the bulk of the volume is
+    //       run;
+    //     - greenYellow and safeGreen: the longer, steadier work where
+    //       training continues but thins out.
+    //   The gradient and the phase-arrow tints both resolve their colours from
+    //   these same anchors, so an arrow and the band it names can never
+    //   disagree at any weather or ratio.
+    function sdcFrequencyColorAnchors(inputs, circleDurations) {
       const { tte } = inputs;
-      // The golden band spans the extensive-phase training circles: it opens
-      // at presto and closes at allegro. Resolve those by tempo rather than by
-      // list ends, since Cusick leads with a prestissimo circle.
+      // The golden stretch spans the extensive-phase training circles: it
+      // opens at presto and closes at allegro. Resolve those by tempo rather
+      // than by list ends, since Cusick leads with a prestissimo circle.
       const presto = (circleDurations.find(c => c.tempo === 'presto')
         ?? circleDurations[0]).durationMin;
       const allegro = (circleDurations.find(c => c.tempo === 'allegro')
         ?? circleDurations[circleDurations.length - 1]).durationMin;
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.danger },
-        { t: tte - SDC_ZONE.cautionLead, color: SDC_PALETTE.caution },
-        { t: presto - SDC_ZONE.warmOrangeLead, color: SDC_PALETTE.warmOrange },
+        { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.caution },
+        { t: presto - SDC_FREQUENCY_COLOR.warmOrangeLead, color: SDC_PALETTE.warmOrange },
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
-        { t: allegro * SDC_ZONE.greenYellowFactor, color: SDC_PALETTE.greenYellow },
-        { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safeGreen },
+        { t: allegro * SDC_FREQUENCY_COLOR.greenYellowFactor, color: SDC_PALETTE.greenYellow },
+        { t: allegro * SDC_FREQUENCY_COLOR.safeFactor, color: SDC_PALETTE.safeGreen },
         { t: SDC.maxMinutes, color: SDC_PALETTE.safeGreen }
       ];
     }
 
-    //   Builds the volume ramp from those anchors. Anchors are clamped to the
-    //   plotted domain and resolved on the log axis, so the ramp never
-    //   inverts, and the anchors are then resampled in OKLCH so each stop is
-    //   evenly spaced in perception between the declared colours.
-    function sdcZoneRamp(inputs, circleDurations) {
-      const anchors = sdcZoneAnchors(inputs, circleDurations)
+    //   Builds the frequency-colour ramp from those anchors. Anchors are
+    //   clamped to the plotted domain and resolved on the log axis, so the
+    //   ramp never inverts, and the stops are interpolated in OKLCH so equal
+    //   apparent steps read as equal steps between the declared colours.
+    function sdcFrequencyColorRamp(inputs, circleDurations) {
+      const anchors = sdcFrequencyColorAnchors(inputs, circleDurations)
         .map(anchor => ({
           offset: Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, anchor.t))))),
           color: anchor.color
@@ -1563,15 +1599,15 @@
       return ramp;
     }
 
-    //   The tint of a phase arrow, from the volume band its span names. An
-    //   arrow is tinted with the colour the gradient shows just left of its
-    //   left edge, where the band it spans begins; reading the gradient exactly
-    //   at the edge would land on the neighbouring band, because the anchors
-    //   sit on a log axis and the golden band can be narrower than one sample
-    //   of the OKLCH ramp. The arrow's outline is that same fill colour with
-    //   its lightness halved.
-    function sdcArrowTint(zoneRamp, arrowStartMinutes) {
-      return sdcZoneColorAt(zoneRamp, arrowStartMinutes / SDC_ZONE.arrowTintLead);
+    //   The tint of a phase arrow, from the frequency colours over its span.
+    //   An arrow is tinted with the colour the gradient shows just left of its
+    //   left edge, where the band it spans begins; reading the gradient
+    //   exactly at the edge would land on the neighbouring colour, because the
+    //   anchors sit on a log axis and the golden stretch can be narrower than
+    //   one sample of the OKLCH ramp. The arrow's outline is that same fill
+    //   colour with its lightness halved.
+    function sdcArrowTint(frequencyColorRamp, arrowStartMinutes) {
+      return sdcFrequencyColorAt(frequencyColorRamp, arrowStartMinutes / SDC_FREQUENCY_COLOR.arrowTintLead);
     }
 
     //   The outline of a phase arrow: its own fill colour with the lightness
@@ -1581,27 +1617,27 @@
     }
 
     //   The ramp's colour at a given duration. The gradient and the phase-arrow
-    //   tints both sample this one ramp, so an arrow always matches the volume
-    //   band where it starts.
-    function sdcZoneColorAt(ramp, minutes) {
+    //   tints both sample this one ramp, so an arrow always matches the
+    //   frequency colour the band shows where it starts.
+    function sdcFrequencyColorAt(frequencyColorRamp, minutes) {
       const offset = Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, minutes)))));
-      for (let i = 0; i < ramp.length - 1; i++) {
-        const from = ramp[i];
-        const to = ramp[i + 1];
-        if (offset <= to.offset || i === ramp.length - 2) {
+      for (let i = 0; i < frequencyColorRamp.length - 1; i++) {
+        const from = frequencyColorRamp[i];
+        const to = frequencyColorRamp[i + 1];
+        if (offset <= to.offset || i === frequencyColorRamp.length - 2) {
           const span = to.offset - from.offset;
           const t = span > 1e-9 ? (offset - from.offset) / span : 0;
           return sdcMixOklch(from.color, to.color, Math.min(1, Math.max(0, t)));
         }
       }
-      return ramp[ramp.length - 1].color;
+      return frequencyColorRamp[frequencyColorRamp.length - 1].color;
     }
 
-    function sdcZoneStops(ramp) {
+    function sdcFrequencyColorStops(frequencyColorRamp) {
       const stops = [];
-      for (let i = 0; i < ramp.length - 1; i++) {
-        const from = ramp[i];
-        const to = ramp[i + 1];
+      for (let i = 0; i < frequencyColorRamp.length - 1; i++) {
+        const from = frequencyColorRamp[i];
+        const to = frequencyColorRamp[i + 1];
         const steps = Math.max(1, Math.ceil((to.offset - from.offset) * 240));
         for (let s = 0; s < steps; s++) {
           const t = s / steps;
@@ -1611,7 +1647,7 @@
           });
         }
       }
-      const finalStop = ramp[ramp.length - 1];
+      const finalStop = frequencyColorRamp[frequencyColorRamp.length - 1];
       stops.push({ offset: finalStop.offset, hex: sdcColorToHex(finalStop.color) });
       return stops;
     }
@@ -1659,7 +1695,8 @@
       const yScale = speed => plotBottom - (Math.min(speed, SDC.maxSpeed) / SDC.maxSpeed) * (plotBottom - plotTop);
 
       // Units and Output Style only change what the user is shown: the curve,
-      // bands and markers are always laid out from the same km/h model.
+      // the intensity band and the markers are always laid out from the same
+      // km/h model.
       const prefs = getUnitPrefs();
       const yAxis = sdcYAxis(prefs, yScale);
 
@@ -1672,24 +1709,26 @@
       }));
       defs.appendChild(clip);
 
-      // The band's edges are feathered by narrowing the band at both edges by
-      // two thirds of the training circle radius and blurring the result
-      // vertically by the same amount. The Gaussian's spread then carries the
-      // colour back out to the curve and down to the gray slab, so each edge
-      // fades over roughly that inset.
-      const bandBlur = sdcSvgElement('filter', {
-        id: 'sdcBandBlur',
+      // The intensity band's edges are feathered by narrowing the band at both
+      // edges by intensityBandBlurRadius and blurring the result vertically by
+      // the same amount. The Gaussian's spread then carries the colour back
+      // out to the curve and down to the gray slab, so each edge fades over
+      // roughly that inset. The inset is the radius converted from pixels to
+      // km/h, so the inset and the blur always stay the same width on screen,
+      // whatever the plot's height.
+      const intensityBandBlur = sdcSvgElement('filter', {
+        id: 'sdcIntensityBandBlur',
         filterUnits: 'userSpaceOnUse',
-        x: plotLeft - 4 * SDC.bandBlurRadius,
-        y: plotTop - 4 * SDC.bandBlurRadius,
-        width: (plotRight - plotLeft) + 8 * SDC.bandBlurRadius,
-        height: (plotBottom - plotTop) + 8 * SDC.bandBlurRadius,
+        x: plotLeft - 4 * SDC.intensityBandBlurRadius,
+        y: plotTop - 4 * SDC.intensityBandBlurRadius,
+        width: (plotRight - plotLeft) + 8 * SDC.intensityBandBlurRadius,
+        height: (plotBottom - plotTop) + 8 * SDC.intensityBandBlurRadius,
         'color-interpolation-filters': 'sRGB'
       });
-      bandBlur.appendChild(sdcSvgElement('feGaussianBlur', {
-        stdDeviation: `0 ${SDC.bandBlurRadius}`
+      intensityBandBlur.appendChild(sdcSvgElement('feGaussianBlur', {
+        stdDeviation: `0 ${SDC.intensityBandBlurRadius}`
       }));
-      defs.appendChild(bandBlur);
+      defs.appendChild(intensityBandBlur);
 
       svg.appendChild(defs);
 
@@ -1701,7 +1740,7 @@
         samples.push(Math.pow(10, lo + (hi - lo) * (i / steps)));
       }
 
-      const bandPath = (lowerFn, upperFn) => {
+      const intensityBandPath = (lowerFn, upperFn) => {
         let d = '';
         samples.forEach((t, i) => {
           d += `${i === 0 ? 'M' : 'L'}${xScale(t).toFixed(2)},${yScale(Math.max(0, upperFn(t))).toFixed(2)}`;
@@ -1719,41 +1758,50 @@
 
       const plotGroup = sdcSvgElement('g', { 'clip-path': 'url(#sdcClip)' });
 
-      const zoneGradient = sdcSvgElement('linearGradient', {
-        id: 'sdcZoneGradient',
+      const frequencyColorGradient = sdcSvgElement('linearGradient', {
+        id: 'sdcFrequencyColorGradient',
         gradientUnits: 'userSpaceOnUse',
         x1: plotLeft, x2: plotRight, y1: plotTop, y2: plotTop
       });
-      const zoneRamp = sdcZoneRamp(inputs, circleDurations);
-      sdcZoneStops(zoneRamp).forEach(stop => {
-        zoneGradient.appendChild(sdcSvgElement('stop', {
+      const frequencyColorRamp = sdcFrequencyColorRamp(inputs, circleDurations);
+      sdcFrequencyColorStops(frequencyColorRamp).forEach(stop => {
+        frequencyColorGradient.appendChild(sdcSvgElement('stop', {
           offset: `${(stop.offset * 100).toFixed(3)}%`,
           'stop-color': stop.hex
         }));
       });
-      defs.appendChild(zoneGradient);
+      defs.appendChild(frequencyColorGradient);
 
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(() => 0, totalAt),
+        d: intensityBandPath(() => 0, totalAt),
         fill: sdcColorToHex(SDC_PALETTE.training)
       }));
 
       // The gray area is the area under the SDC shifted down by a constant
-      // amount, so its top edge sits just below the curve at TTE. The colour
-      // band is the strip between that shifted curve and the curve itself, so
-      // it hugs the curve over the gray.
-      const trainingShift = (1 - SDC_ZONE.trainingTopFraction) * totalAt(inputs.tte);
-      const trainingCeilingAt = t => Math.max(0, totalAt(t) - trainingShift);
-      // The colour band is narrowed at both edges before the blur, so the
-      // Gaussian's spread brings the feathers back to the curve and the gray
-      // slab. Arrows, circles and the curve are drawn later and stay crisp.
-      const bandInset = SDC.bandBlurRadius / (plotBottom - plotTop) * SDC.maxSpeed;
-      const bandInnerCeilingAt = t => trainingCeilingAt(t) + bandInset;
-      const bandInnerTopAt = t => Math.max(bandInnerCeilingAt(t), totalAt(t) - bandInset);
+      // amount, so its top edge sits just below the curve at TTE. The
+      // IntensityBand is the strip between that shifted curve and the curve
+      // itself, so it hugs the curve over the gray. Its upper edge is the SDC
+      // and its lower edge is the SDC shifted down by intensityBandShift, so
+      // the floor line is named for the band's own viewpoint: it is the top of
+      // the gray slab only when seen from the slab below.
+      //
+      // The geometry answers "which intensities, at this duration, do we train
+      // at"; the frequency colours answer "how much do we train there" and are
+      // constant down each vertical slice. Both are needed: the vertical extent
+      // alone says nothing about volume, and the colour alone says nothing
+      // about intensity.
+      const intensityBandShift = (1 - SDC_FREQUENCY_COLOR.intensityBandTopFraction) * totalAt(inputs.tte);
+      const intensityBandFloorAt = t => Math.max(0, totalAt(t) - intensityBandShift);
+      // The band is narrowed at both edges before the blur, so the Gaussian's
+      // spread brings the feathers back to the curve and the gray slab.
+      // Arrows, circles and the curve are drawn later and stay crisp.
+      const intensityBandInset = SDC.intensityBandBlurRadius / (plotBottom - plotTop) * SDC.maxSpeed;
+      const intensityBandInnerFloorAt = t => intensityBandFloorAt(t) + intensityBandInset;
+      const intensityBandInnerTopAt = t => Math.max(intensityBandInnerFloorAt(t), totalAt(t) - intensityBandInset);
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: bandPath(bandInnerCeilingAt, bandInnerTopAt),
-        fill: 'url(#sdcZoneGradient)',
-        filter: 'url(#sdcBandBlur)'
+        d: intensityBandPath(intensityBandInnerFloorAt, intensityBandInnerTopAt),
+        fill: 'url(#sdcFrequencyColorGradient)',
+        filter: 'url(#sdcIntensityBandBlur)'
       }));
 
       const arrowGroup = sdcSvgElement('g', {});
@@ -1806,7 +1854,7 @@
                 `${arrowX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
               ].join(' ');
 
-              const arrowFill = sdcArrowTint(zoneRamp, arrowStartMinutes);
+              const arrowFill = sdcArrowTint(frequencyColorRamp, arrowStartMinutes);
               arrowGroup.appendChild(sdcSvgElement('polygon', {
                 points: arrowPoints,
                 fill: arrowFill,
@@ -1863,7 +1911,7 @@
               `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
             ].join(' ');
 
-            const arrow2Fill = sdcArrowTint(zoneRamp, arrow2RightDur);
+            const arrow2Fill = sdcArrowTint(frequencyColorRamp, arrow2RightDur);
             arrowGroup.appendChild(sdcSvgElement('polygon', {
               points: arrow2Points,
               fill: arrow2Fill,
@@ -1888,10 +1936,10 @@
         }
       }
 
-      //   Layer order inside the plot: bands, phase arrows, the SDC curve, the
-      //   ITT star, then the training circles. Every node is appended to the
-      //   plot group in that order, so the star paints over the curve it was
-      //   fitted to and under the circles.
+      //   Layer order inside the plot: the intensity band, phase arrows, the
+      //   SDC curve, the ITT star, then the training circles. Every node is
+      //   appended to the plot group in that order, so the star paints over
+      //   the curve it was fitted to and under the circles.
       let sdcLine = '';
       samples.forEach((t, i) => {
         const value = sdcSpeedAt(t, cs, inputs.dPrime, inputs.tte, inputs.decay);
@@ -1954,7 +2002,7 @@
             ry: halfWidth.toFixed(2),
             transform: `rotate(${angle.toFixed(2)} ${cx.toFixed(2)} ${cy.toFixed(2)})`,
             fill: 'none',
-            stroke: sdcColorToHex(SDC_ZONE.andanteOutline),
+            stroke: sdcColorToHex(SDC_FREQUENCY_COLOR.andanteOutline),
             'stroke-width': 1.5,
             'stroke-dasharray': '6 4',
             class: 'sdc-circle'
@@ -1983,7 +2031,7 @@
           cy: yScale(circle.speedKmh).toFixed(2),
           r: circleRadius,
           fill: 'none',
-          stroke: sdcColorToHex(SDC_ZONE.circleOutline),
+          stroke: sdcColorToHex(SDC_FREQUENCY_COLOR.circleOutline),
           'stroke-width': 1.5,
           class: 'sdc-circle'
         });
