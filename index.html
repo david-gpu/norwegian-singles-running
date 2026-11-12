@@ -578,6 +578,14 @@
       </div>
       <div class="metric-value" id="paceAllegro">--:-- /km</div>
     </div>
+
+    <div class="metric-row" id="rowAndante">
+      <div>
+        <div class="metric-label" id="labelAndante"></div>
+        <div class="metric-sublabel" id="subAndante"></div>
+      </div>
+      <div class="metric-value" id="paceAndante">--:-- /km</div>
+    </div>
   </div>
   </div>
 
@@ -592,7 +600,7 @@
       <input type="number" id="riegelExponent" inputmode="decimal" step="0.01" value="" min="1.00" max="1.30" oninput="recalculate()" onchange="recalculate()">
     </div>
     <div class="help-text" style="margin-top: 0;">
-      <strong>Exponent guidelines:</strong> Novices: ~1.15&ndash;1.20 | Club runners: ~1.10&ndash;1.15 | Elites &amp; Sub-elites: ~1.06&ndash;1.10
+      <strong>Exponent guidelines:</strong> Novices: 1.15 ~ 1.20 | Club runners: 1.10 ~ 1.15 | Elites &amp; Sub-elites: 1.06 ~ 1.10
     </div>
 
     <div class="subsection-label output-label">Outputs</div>
@@ -733,14 +741,21 @@
     //     disagree by too much to pick a single value. The authors do not
     //     prescribe circle durations; those come from the shared circle logic.
     //
-    //   * Cusick & Sola. Intensities are fixed fractions of critical speed
-    //     (0.95 / 0.91 / 0.87 x CS). Sources: Tim Cusick's talk
-    //     https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola's talk
-    //     https://www.youtube.com/watch?v=06WUp51q6IM.
+    //   * Cusick & Sola. Intensities are all fractions of the aerobic component
+    //     (CS): 1.00 / 0.95 / 0.91 / 0.87 x CS. prestissimo is 100% of CS (CS
+    //     exactly) and sits at the center of intensive arrow #2; like every
+    //     other Cusick tempo it is an ordinary circle defined by its speedFactor.
+    //     Sources: Tim Cusick's talk https://www.youtube.com/watch?v=t9cMtn3pe8A
+    //     and Javier Sola's talk https://www.youtube.com/watch?v=06WUp51q6IM.
     //
     //   Each method owns its tempos, sources and display label; they are
     //   computed differently and are therefore not merged into one table.
     //   TRAINING_METHODS is the single point of dispatch from the select.
+    //
+    //   andante is deliberately NOT a method tempo. It is universal (identical
+    //   maths for either method), shown as a range in section 2, and drawn as a
+    //   slanted ellipse in section 4, so it lives in ANDANTE_TEMPO and in the
+    //   model's own andante object, completely independent of the selection.
 
     // Bakken & Copeland: intensities are Daniels/VDOT race paces pegged to each
     // rep length (raceMinutes). Sources: Marius Bakken, "The Norwegian Method
@@ -758,23 +773,31 @@
       ]
     };
 
-    // Cusick & Sola: intensities are fractions of CS. Sources: Tim Cusick,
-    // https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola,
-    // https://www.youtube.com/watch?v=06WUp51q6IM. All three tempos are
-    // extensive-phase work (the yellow "1" arrow span): presto, the fastest
-    // circle, is always anchored at TTE, and its position relative to the SDC
-    // sets the single duration ratio that places all three circles (see the
-    // TRAINING CIRCLES note in the section 4 methodology comment), so the phase
-    // is not tracked per row. Row labels are tempo-name placeholders for now.
+    // Cusick & Sola: intensities are fractions of the aerobic component CS.
+    // Sources: Tim Cusick, https://www.youtube.com/watch?v=t9cMtn3pe8A and
+    // Javier Sola, https://www.youtube.com/watch?v=06WUp51q6IM. prestissimo is
+    // 1.00 x CS (CS exactly) and is placed at the center of intensive arrow #2;
+    // the other three are extensive-phase work (the yellow "1" arrow span):
+    // presto, the fastest of the three, is anchored at TTE, and its position
+    // relative to the SDC sets the duration ratio that places them (see the
+    // TRAINING CIRCLES note in the section 4 methodology comment). It is an
+    // ordinary circle: only its duration is special-cased by method.
     const CUSICK_SOLA = {
       label: 'Cusick & Sola',
       phaseArrows: true,
       tempos: [
-        { tempo: 'presto',  speedFactor: 0.95 },
-        { tempo: 'vivace',  speedFactor: 0.91 },
-        { tempo: 'allegro', speedFactor: 0.87 }
+        { tempo: 'prestissimo', speedFactor: 1.00, label: 'prestissimo Sub-Threshold' },
+        { tempo: 'presto',      speedFactor: 0.95 },
+        { tempo: 'vivace',      speedFactor: 0.91 },
+        { tempo: 'allegro',     speedFactor: 0.87 }
       ]
     };
+
+    // The universal easy tempo. Not a method tempo: it is computed once
+    // from CS and the athlete parameters (see buildAndante), so both methods
+    // share the exact same range and ellipse. This descriptor only names it for
+    // the section-2 row.
+    const ANDANTE_TEMPO = { tempo: 'andante', label: 'andante' };
 
     const TRAINING_METHODS = { bakkenCopeland: BAKKEN_COPELAND, cusickSola: CUSICK_SOLA };
     const DEFAULT_TRAINING_METHOD = 'bakkenCopeland';
@@ -960,6 +983,22 @@
       return `${paceCore(velocityMPerMin, heatFactor, units)} /${unitLabel(units)}`;
     }
 
+    //   A speed range rendered in the active style and unit, fast end first.
+    //   Used by andante, whose range (SDC.andanteEasyFactor of the SDC from
+    //   andanteShortMultiplier to andanteLongMultiplier x TTE) is the only
+    //   range among the training targets.
+    function formatVelocityRange(fastMPerMin, slowMPerMin, heatFactor = 1.0) {
+      const { units, style } = getUnitPrefs();
+      if (style === 'speed') {
+        const fast = speedValue(fastMPerMin, heatFactor, units);
+        const slow = speedValue(slowMPerMin, heatFactor, units);
+        return `${speedCore(fast)} ~ ${speedCore(slow)} ${speedLabel(units)}`;
+      }
+      const fast = paceCore(fastMPerMin, heatFactor, units);
+      const slow = paceCore(slowMPerMin, heatFactor, units);
+      return `${fast} ~ ${slow} /${unitLabel(units)}`;
+    }
+
     function formatRateFromTime(totalSeconds, distanceMeters) {
       const { units, style } = getUnitPrefs();
       if (!totalSeconds || totalSeconds <= 0 || !distanceMeters || distanceMeters <= 0 || isNaN(totalSeconds)) {
@@ -1112,6 +1151,12 @@
     //   TTE-20:00 (left edge) to TTE-15:00 (right edge), its bottom sits at
     //   95% of FTP and its top at 105% of FTP (FTP being the aerobic plateau
     //   speed CS, not the SDC at any duration), and its tip reaches 1.5 * TTE.
+    //   Cusick & Sola's prestissimo is pinned at this arrow's rectangle center:
+    //   x = the log-axis midpoint of TTE-20:00..TTE-15:00, i.e. the geometric
+    //   mean of those durations (~TTE-17:45, close to but not exactly the
+    //   arithmetic TTE-17:50), y = the midpoint of 95%..105% of CS = CS exactly.
+    //   It is drawn as a training circle (so it hovers) independently of the
+    //   arrow toggle.
     //
     //   TRAINING CIRCLES: buildTrainingModel places each method's circles at
     //   its target speeds, weather-adjusted (see above), and at a duration
@@ -1119,13 +1164,16 @@
     //   each is at a shorter duration than the curve at its own speed. The
     //   fraction is anchored on presto, which sits at TTE: ratio =
     //   SDC_duration_at(presto speed) / TTE, which is always greater than 1.
-    //   Every other circle takes SDC_duration_at(its speed) / ratio.
-    //   * Bakken & Copeland has four circles: prestissimo (the 25-minute race
-    //     pace) at a fixed 25 min x position, excluded from the anchor, and
-    //     presto / vivace / allegro placed by the ratio. prestissimo may sit
-    //     above the curve or clamp at the 25 km/h top; it is drawn anyway.
-    //   * Cusick & Sola has three circles (0.95 / 0.91 / 0.87 x CS), so presto
-    //     is both the fastest and the anchor.
+    //   Every other tempo circle takes SDC_duration_at(its speed) / ratio.
+    //   * Bakken & Copeland has four tempo circles: prestissimo (the 25-minute
+    //     race pace) at a fixed 25 min x position, excluded from the anchor,
+    //     and presto / vivace / allegro placed by the ratio.
+    //   * Cusick & Sola has four tempo circles, all speedFactor x CS: presto /
+    //     vivace / allegro placed by the ratio, and prestissimo (1.00 x CS) at
+    //     the center of arrow #2. presto is the anchor.
+    //   * andante is not a tempo circle: it is drawn separately as the
+    //     SDC.andanteEasyFactor ellipse from andanteShortMultiplier to
+    //     andanteLongMultiplier x TTE, identical for either method.
     //   Circles outside the 3-180 min domain are clipped like the curve.
 
     //   The only place chart colours are declared. OKLCH anchors keep the
@@ -1177,10 +1225,13 @@
       arrow2Label: '2',
       arrow2BaseFraction: 0.95,
       arrow2TopFraction: 1.05,
-      arrow2CenterOffsetMinutes: 17.5,
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
+      andanteEasyFactor: 0.9,
+      andanteShortMultiplier: 2.5,
+      andanteLongMultiplier: 4,
+      andanteEllipseHalfWidth: 9,
       trainingCircleRadius: 5,
       bandBlurRadius: (5 * 2) / 3,
       trainingCircleMinRatio: 1.001,
@@ -1344,7 +1395,15 @@
     //     - Bakken & Copeland speeds are VDOT race paces divided by
     //       woHeatFactor;
     //     - Cusick & Sola speeds are speedFactor x CS, with CS solved through
-    //       the ITT translated into workout weather.
+    //       the ITT translated into workout weather (prestissimo is 1.00 x CS,
+    //       i.e. CS exactly).
+    //   Speed and duration are resolved by one small pair of resolvers per
+    //   method (bakkenRowSpeed / bakkenRowDuration, cusickRowSpeed /
+    //   cusickRowDuration), so each method's rules stay explicit and there is
+    //   no shared function with per-flag branching.
+    //   andante is NOT part of the tempo loop: it is computed once from CS and
+    //   the athlete parameters by buildAndante, so it is identical for either
+    //   method and independent of the selection.
     //   D', TTE and the decay are athlete parameters and are never
     //   heat-adjusted. The inputs are section 4's D'/TTE/decay; the layout
     //   (circles, phase arrows) follows the selected training method.
@@ -1355,7 +1414,8 @@
       const ttSpeedKmh = woIdealSec > 0 ? (ttDistance / 1000) / (woIdealSec / 3600) : 0;
 
       const model = {
-        ok: false, message: '', inputs, cs: 0, tMinutes, ttSpeedKmh, circles: []
+        ok: false, message: '', inputs, cs: 0, tMinutes, ttSpeedKmh, circles: [],
+        andante: null
       };
 
       if (!(idealTtSec > 0) || !(ttDistance > 0) || !(tMinutes > 0) || !(ttSpeedKmh > 0) ||
@@ -1374,34 +1434,61 @@
       const curveDurationOf = speed =>
         sdcDurationAtSpeed(speed, csValue, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
 
-      //   Speeds come from each row's own datum on its own method (raceMinutes
-      //   here, speedFactor there); the two computations stay explicit and
-      //   separate, and both results are the weather-adjusted speed so sections
-      //   2 and 4 report the same number.
-      const rowSpeed = row => (row.raceMinutes !== undefined)
-        ? vdotVelocityForDuration(idealVdot, row.raceMinutes) * (60 / 1000) / woHeatFactor
-        : Math.min(csValue * row.speedFactor, SDC.maxSpeed);
+      //   Each method gets its own explicit speed and duration rules, so there
+      //   is no shared function with per-flag branching. Cusick speeds are
+      //   uniformly speedFactor x CS (prestissimo is 1.00 x CS); Bakken speeds
+      //   are VDOT race paces divided by woHeatFactor.
+      const isCusick = method === CUSICK_SOLA;
+      const rowSpeed = isCusick
+        ? row => csValue * row.speedFactor
+        : row => vdotVelocityForDuration(idealVdot, row.raceMinutes) * (60 / 1000) / woHeatFactor;
       const speeds = method.tempos.map(rowSpeed);
 
-      //   Durations are a fixed fraction of the curve's duration at the
-      //   circle's own speed, the fraction anchored on presto sitting at TTE.
-      //   Bakken & Copeland's prestissimo has its own fixed 25-minute session
-      //   length (20-30 x 45s/15s), so it is excluded from the anchor.
+      //   The extensive-phase circles sit at a fixed fraction of the curve's
+      //   duration at their own speed; the fraction is anchored on presto,
+      //   which sits at TTE. Shared by both methods.
       const anchorIndex = Math.max(0, method.tempos.findIndex(row => row.tempo === 'presto'));
-      const ratio = Math.max(
-        SDC.trainingCircleMinRatio,
-        curveDurationOf(speeds[anchorIndex]) / inputs.tte);
+      const ratio = Math.max(SDC.trainingCircleMinRatio, curveDurationOf(speeds[anchorIndex]) / inputs.tte);
+
+      //   The center of intensive arrow #2, used as Cusick's prestissimo x.
+      //   On the log x axis it is the geometric mean of the arrow's two edge
+      //   durations (TTE - 20 and TTE - 15), ~TTE - 17:45.
+      const arrow2CenterMinutes = Math.sqrt(
+        (inputs.tte - SDC.arrow2LeftOffsetMinutes) * (inputs.tte - SDC.arrow2RightOffsetMinutes));
+
+      //   Durations are the ratio-placed curve duration for every tempo except
+      //   prestissimo, which has its own anchor: Bakken's fixed 25-minute
+      //   session, Cusick's arrow-2 center.
+      const rowDuration = (row, speed) => (row.tempo === 'prestissimo')
+        ? (isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes)
+        : curveDurationOf(speed) / ratio;
 
       model.circles = method.tempos.map((row, i) => ({
         tempo: row.tempo,
         speedKmh: speeds[i],
-        durationMin: row.tempo === 'prestissimo'
-          ? SDC.prestissimoMinutes
-          : curveDurationOf(speeds[i]) / ratio
+        durationMin: rowDuration(row, speeds[i])
       }));
+
+      model.andante = buildAndante(csValue, inputs);
 
       model.ok = true;
       return model;
+    }
+
+    //   The easy tempo, computed identically for either method: a range equal
+    //   to the SDC scaled by SDC.andanteEasyFactor at andanteShortMultiplier x
+    //   TTE (short, fast end) down to andanteLongMultiplier x TTE (long, slow
+    //   end), with the anaerobic contribution assumed zero. Section 4 draws
+    //   this as the slanted ellipse that hugs the SDC.
+    function buildAndante(csValue, inputs) {
+      const speedAt = t => SDC.andanteEasyFactor * csValue *
+        sdcAerobicFactor(t, inputs.tte, inputs.decay);
+      return {
+        speedKmh: speedAt(SDC.andanteShortMultiplier * inputs.tte),
+        longSpeedKmh: speedAt(SDC.andanteLongMultiplier * inputs.tte),
+        shortDurationMin: SDC.andanteShortMultiplier * inputs.tte,
+        longDurationMin: SDC.andanteLongMultiplier * inputs.tte
+      };
     }
 
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, decayFraction) {
@@ -1429,8 +1516,13 @@
     //   and the band it names can never disagree at any weather or ratio.
     function sdcZoneAnchors(inputs, circleDurations) {
       const { tte } = inputs;
-      const presto = circleDurations[0].durationMin;
-      const allegro = circleDurations[circleDurations.length - 1].durationMin;
+      // The golden band spans the extensive-phase training circles: it opens
+      // at presto and closes at allegro. Resolve those by tempo rather than by
+      // list ends, since Cusick leads with a prestissimo circle.
+      const presto = (circleDurations.find(c => c.tempo === 'presto')
+        ?? circleDurations[0]).durationMin;
+      const allegro = (circleDurations.find(c => c.tempo === 'allegro')
+        ?? circleDurations[circleDurations.length - 1]).durationMin;
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.danger },
         { t: tte - SDC_ZONE.cautionLead, color: SDC_PALETTE.caution },
@@ -1736,9 +1828,11 @@
           }
         }
 
-        const arrow2CenterMinutes = inputs.tte - SDC.arrow2CenterOffsetMinutes;
         const arrow2LeftDur = inputs.tte - SDC.arrow2LeftOffsetMinutes;
         const arrow2RightDur = inputs.tte - SDC.arrow2RightOffsetMinutes;
+        // Rectangle center in the log-x axis: the geometric mean of the two
+        // edge durations. It is where the Cusick prestissimo circle is pinned.
+        const arrow2CenterMinutes = Math.sqrt(arrow2LeftDur * arrow2RightDur);
 
         if ([arrow2CenterMinutes, arrow2LeftDur, arrow2RightDur]
           .every(t => t >= SDC.minMinutes && t <= SDC.maxMinutes)) {
@@ -1825,10 +1919,62 @@
         }));
       }
 
+      let andanteEl = null;
+
+      //   andante: the easy tempo, drawn as a slanted ellipse that hugs the
+      //   SDC from andanteShortMultiplier x TTE (short, fast end) to
+      //   andanteLongMultiplier x TTE (long, slow end). Past
+      //   TTE the SDC is CS * (1 - d * log2(T / TTE)) and andante is
+      //   SDC.andanteEasyFactor of it with the anaerobic term assumed zero, so
+      //   the ellipse's long axis runs along the andanteEasyFactor line between
+      //   those two durations and its tilt matches the curve's post-TTE
+      //   inclination. It sits just below the SDC (which passes through its
+      //   fast end), over the curve and under the training circles.
+      if (model.andante) {
+        const shortT = model.andante.shortDurationMin;
+        const longT = model.andante.longDurationMin;
+        const x1 = xScale(shortT);
+        const x2 = xScale(longT);
+        const y1 = yScale(model.andante.speedKmh);
+        const y2 = yScale(model.andante.longSpeedKmh);
+        const cx = (x1 + x2) / 2;
+        const cy = (y1 + y2) / 2;
+        const halfLength = Math.hypot(x2 - x1, y2 - y1) / 2;
+        const halfWidth = SDC.andanteEllipseHalfWidth;
+        const angle = Math.atan2(y2 - y1, x2 - x1) * (180 / Math.PI);
+        const inDomain = shortT <= SDC.maxMinutes && longT >= SDC.minMinutes;
+        if (inDomain && halfLength > halfWidth) {
+          andanteEl = sdcSvgElement('ellipse', {
+            cx: cx.toFixed(2),
+            cy: cy.toFixed(2),
+            rx: halfLength.toFixed(2),
+            ry: halfWidth.toFixed(2),
+            transform: `rotate(${angle.toFixed(2)} ${cx.toFixed(2)} ${cy.toFixed(2)})`,
+            fill: 'none',
+            stroke: sdcColorToHex(SDC_ZONE.circleOutline),
+            'stroke-width': 1.5,
+            'stroke-dasharray': '6 4',
+            class: 'sdc-circle'
+          });
+          plotGroup.appendChild(andanteEl);
+        }
+      }
+
       const circleGroup = sdcSvgElement('g', {});
       const circleRadius = SDC.trainingCircleRadius;
 
-      const circleEls = circleDurations.map(circle => {
+      //   model.circles holds only real method tempos (andante is separate),
+      //   so every circle here is an ordinary training circle. Circles whose
+      //   duration falls outside the plotted 3-180 min domain are skipped,
+      //   matching the arrow's guard (e.g. Cusick prestissimo at low TTE).
+      const drawCircles = circleDurations
+        .filter(circle => circle.durationMin >= SDC.minMinutes && circle.durationMin <= SDC.maxMinutes)
+        .map(circle => ({
+          durationMin: circle.durationMin,
+          speedKmh: circle.speedKmh
+        }));
+
+      const circleEls = drawCircles.map(circle => {
         const el = sdcSvgElement('circle', {
           cx: xScale(circle.durationMin).toFixed(2),
           cy: yScale(circle.speedKmh).toFixed(2),
@@ -1991,7 +2137,7 @@
       //   Each training circle reports the curve at its own duration, in the
       //   selected style and unit. The tooltip is anchored on the circle.
       circleEls.forEach((circleEl, i) => {
-        const circle = circleDurations[i];
+        const circle = drawCircles[i];
         const show = () => {
           const circleX = xScale(circle.durationMin);
           hoverLine.setAttribute('x1', circleX.toFixed(2));
@@ -2014,6 +2160,49 @@
           tooltip.style.visibility = 'hidden';
         });
       });
+
+      //   andante's tooltip reports its whole range: the short andanteShortMultiplier
+      //   x TTE and long andanteLongMultiplier x TTE durations, the speed range,
+      //   and the SDC at both ends.
+      if (andanteEl && model.andante) {
+        const andante = model.andante;
+        const show = () => {
+          const midX = xScale(Math.sqrt(andante.shortDurationMin * andante.longDurationMin));
+          hoverLine.setAttribute('x1', midX.toFixed(2));
+          hoverLine.setAttribute('x2', midX.toFixed(2));
+          hoverLine.setAttribute('visibility', 'visible');
+
+          tooltip.textContent = '';
+          [
+            ['Duration', `${secondsToMmSs(andante.shortDurationMin * 60)} ~ ${secondsToMmSs(andante.longDurationMin * 60)} min`],
+            ['Speed', `${formatSdcRate(andante.speedKmh, prefs)} ~ ${formatSdcRate(andante.longSpeedKmh, prefs)}`],
+            ['Speed @ SDC', `${formatSdcRate(totalAt(andante.shortDurationMin), prefs)} ~ ${formatSdcRate(totalAt(andante.longDurationMin), prefs)}`]
+          ].forEach(([label, value]) => {
+            const row = document.createElement('div');
+            row.className = 'sdc-tooltip-row';
+            const labelEl = document.createElement('span');
+            labelEl.textContent = label;
+            const valueEl = document.createElement('span');
+            valueEl.className = 'sdc-tooltip-value';
+            valueEl.textContent = value;
+            row.appendChild(labelEl);
+            row.appendChild(valueEl);
+            tooltip.appendChild(row);
+          });
+          tooltip.style.visibility = 'visible';
+
+          const plotRect = plot.getBoundingClientRect();
+          const cx = (midX / viewW) * plotRect.width;
+          const cy = ((yScale(andante.speedKmh) + yScale(andante.longSpeedKmh)) / 2 / viewH) * plotRect.height;
+          placeTip(cx, cy);
+        };
+        andanteEl.addEventListener('pointerenter', show);
+        andanteEl.addEventListener('pointerdown', show);
+        andanteEl.addEventListener('pointerleave', () => {
+          hoverLine.setAttribute('visibility', 'hidden');
+          tooltip.style.visibility = 'hidden';
+        });
+      }
 
       bindSdcPlotHover({ overlay, update, hoverLine, tooltip });
     }
@@ -2041,6 +2230,9 @@
       const pacePlaceholder = style === 'speed'
         ? formatSpeed(NaN, units)
         : `--:-- /${unitLabel(units)}`;
+      const rangePlaceholder = style === 'speed'
+        ? `${speedCore(NaN)} ~ ${speedCore(NaN)} ${speedLabel(units)}`
+        : `--:-- ~ --:-- /${unitLabel(units)}`;
       const racePlaceholder = formatRaceLine(0, 5000);
 
       //   Every method's paced tempos get the placeholder; hidden rows are
@@ -2048,6 +2240,7 @@
       ['prestissimo', 'presto', 'vivace', 'allegro'].forEach(tempo => {
         document.getElementById(tempoElementId('pace', tempo)).textContent = pacePlaceholder;
       });
+      document.getElementById(tempoElementId('pace', 'andante')).textContent = rangePlaceholder;
 
       document.getElementById('pred5k').textContent = racePlaceholder;
       document.getElementById('pred10k').textContent = racePlaceholder;
@@ -2108,6 +2301,17 @@
         if (subEl) subEl.textContent = sub;
       });
 
+      // andante is universal, so its row is always shown and never depends on
+      // the method's tempo list.
+      const andanteLabelEl = document.getElementById('labelAndante');
+      const andanteSubEl = document.getElementById('subAndante');
+      if (andanteLabelEl) andanteLabelEl.textContent = ANDANTE_TEMPO.label;
+      if (andanteSubEl) {
+        andanteSubEl.textContent =
+          `${Math.round(SDC.andanteEasyFactor * 100)}% of SDC, ` +
+          `${SDC.andanteShortMultiplier}\u00d7 ~ ${SDC.andanteLongMultiplier}\u00d7 TTE`;
+      }
+
       renderSDCMethodNote(method);
 
       const woTemp = getNum('woTemp', DEFAULT_INPUTS.woTemp);
@@ -2153,12 +2357,15 @@
       }
 
       // 1. Training pace targets, from the weather-adjusted model speeds (so
-      //    the heat factor is already applied: 1.0 here).
+      //    the heat factor is already applied: 1.0 here). Tempos are point
+      //    speeds; andante is the universal range, written separately.
       method.tempos.forEach((row, i) => {
         const circle = model.circles[i];
         document.getElementById(tempoElementId('pace', row.tempo)).textContent =
           formatVelocity(circle.speedKmh * 1000 / 60, 1.0);
       });
+      document.getElementById(tempoElementId('pace', ANDANTE_TEMPO.tempo)).textContent =
+        formatVelocityRange(model.andante.speedKmh * 1000 / 60, model.andante.longSpeedKmh * 1000 / 60, 1.0);
 
       // 2. Calculate Race Time Projections using Weather-Adjusted Riegel's Formula
       const time5kRiegel = riegelTime(ttDistance, idealTtSec, 5000, riegelExponent) * woHeatFactor;
