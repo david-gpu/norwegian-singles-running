@@ -985,8 +985,8 @@
 
     //   A speed range rendered in the active style and unit, slow end first.
     //   Used by andante, whose range (SDC.andanteEasyFactor of the SDC from
-    //   andanteShortMultiplier to andanteLongMultiplier x TTE) is the only
-    //   range among the training targets.
+    //   andanteShortMultiplier x presto to andanteLongMultiplier x allegro) is
+    //   the only range among the training targets.
     function formatVelocityRange(fastMPerMin, slowMPerMin, heatFactor = 1.0) {
       const { units, style } = getUnitPrefs();
       if (style === 'speed') {
@@ -1223,8 +1223,8 @@
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
       andanteEasyFactor: 0.9,
-      andanteShortMultiplier: 2.5,
-      andanteLongMultiplier: 4,
+      andanteShortMultiplier: 2,
+      andanteLongMultiplier: 2.5,
       andanteEllipseHalfWidth: 9,
       trainingCircleRadius: 5,
       intensityBandBlurRadius: 4,
@@ -1402,8 +1402,8 @@
     //   cusickRowDuration), so each method's rules stay explicit and there is
     //   no shared function with per-flag branching.
     //   andante is NOT part of the tempo loop: it is computed once from CS and
-    //   the athlete parameters by buildAndante, so it is identical for either
-    //   method and independent of the selection.
+    //   the athlete parameters by buildAndante, using the method's own presto
+    //   and allegro circle durations as its range ends.
     //   D', TTE and the decay are athlete parameters and are never
     //   heat-adjusted. The inputs are section 4's D'/TTE/decay; the layout
     //   (circles, phase arrows) follows the selected training method.
@@ -1469,25 +1469,34 @@
         durationMin: rowDuration(row, speeds[i])
       }));
 
-      model.andante = buildAndante(csValue, inputs);
+      model.andante = buildAndante(csValue, inputs, model.circles);
 
       model.ok = true;
       return model;
     }
 
     //   The easy tempo, computed identically for either method: a range equal
-    //   to the SDC scaled by SDC.andanteEasyFactor at andanteShortMultiplier x
-    //   TTE (short, fast end) down to andanteLongMultiplier x TTE (long, slow
-    //   end), with the anaerobic contribution assumed zero. Section 4 draws
-    //   this as the slanted ellipse that hugs the SDC.
-    function buildAndante(csValue, inputs) {
+    //   to the SDC scaled by SDC.andanteEasyFactor. Its fast (short) end sits
+    //   at andanteShortMultiplier x the presto circle's duration, and its slow
+    //   (long) end at andanteLongMultiplier x the allegro circle's duration,
+    //   with the anaerobic contribution assumed zero. Both multipliers are
+    //   applied to the method's own extensive-phase circles, so the range
+    //   tracks the training targets rather than TTE. Section 4 draws this as
+    //   the slanted ellipse that hugs the SDC.
+    function buildAndante(csValue, inputs, circles) {
+      const durationOf = tempo => {
+        const circle = circles.find(c => c.tempo === tempo);
+        return circle ? circle.durationMin : inputs.tte;
+      };
+      const shortDurationMin = SDC.andanteShortMultiplier * durationOf('presto');
+      const longDurationMin = SDC.andanteLongMultiplier * durationOf('allegro');
       const speedAt = t => SDC.andanteEasyFactor * csValue *
         sdcAerobicFactor(t, inputs.tte, inputs.decay);
       return {
-        speedKmh: speedAt(SDC.andanteShortMultiplier * inputs.tte),
-        longSpeedKmh: speedAt(SDC.andanteLongMultiplier * inputs.tte),
-        shortDurationMin: SDC.andanteShortMultiplier * inputs.tte,
-        longDurationMin: SDC.andanteLongMultiplier * inputs.tte
+        speedKmh: speedAt(shortDurationMin),
+        longSpeedKmh: speedAt(longDurationMin),
+        shortDurationMin,
+        longDurationMin
       };
     }
 
@@ -1545,7 +1554,7 @@
       const allegro = (circleDurations.find(c => c.tempo === 'allegro')
         ?? circleDurations[circleDurations.length - 1]).durationMin;
       const greenYellow = allegro * SDC_FREQUENCY_COLOR.greenYellowFactor;
-      //   andante's fast end can sit below the plotted domain (short TTE); the
+      //   andante's fast end can sit below the plotted domain; the
       //   ramp clamps it onto the axis, so it is held above the greenYellow
       //   anchor to keep the ramp from inverting. The ellipse is clipped rather
       //   than clamped, which is what the "inDomain" guard already does.
@@ -1963,8 +1972,8 @@
       let andanteEl = null;
 
       //   andante: the easy tempo, drawn as a slanted ellipse that hugs the
-      //   SDC from andanteShortMultiplier x TTE (short, fast end) to
-      //   andanteLongMultiplier x TTE (long, slow end). Past
+      //   SDC from andanteShortMultiplier x presto (short, fast end) to
+      //   andanteLongMultiplier x allegro (long, slow end). Past
       //   TTE the SDC is CS * (1 - d * log2(T / TTE)) and andante is
       //   SDC.andanteEasyFactor of it with the anaerobic term assumed zero, so
       //   the ellipse's long axis runs along the andanteEasyFactor line between
@@ -2219,8 +2228,8 @@
       });
 
       //   andante's tooltip reports its whole range: the short andanteShortMultiplier
-      //   x TTE and long andanteLongMultiplier x TTE durations, the speed range,
-      //   and the SDC at both ends.
+      //   x presto and long andanteLongMultiplier x allegro durations, the speed
+      //   range, and the SDC at both ends.
       if (andanteEl && model.andante) {
         const andante = model.andante;
         const show = () => {
@@ -2369,7 +2378,7 @@
       if (andanteSubEl) {
         andanteSubEl.textContent =
           `${Math.round(SDC.andanteEasyFactor * 100)}% of SDC, ` +
-          `${SDC.andanteShortMultiplier}\u00d7 ~ ${SDC.andanteLongMultiplier}\u00d7 TTE`;
+          `${SDC.andanteShortMultiplier}\u00d7 presto ~ ${SDC.andanteLongMultiplier}\u00d7 allegro`;
       }
 
       renderSDCMethodNote(method);
