@@ -11,16 +11,60 @@
     use shared constant values, etc. Aim to have a single source of truth: do not duplicate values,
     or copy them from the code to the comments. Documentation should be near the code that is being
     documented.
-    
+
+    The comments are organized in levels, and every level sits immediately before the code it
+    specifies. Right below this block, the OVERVIEW comment outlines the whole page: the four
+    sections and how they chain. Each section then has a big-picture comment that precedes all
+    of that section's code — markup, styling and script — stating what the section is for and
+    the decisions behind it. Within a section, smaller notes sit directly before the individual
+    function, constant or rule they specify. UX and styling are specified the same way: the
+    PAGE LAYOUT comment before the <style> block gives the page-level intent, and short notes
+    beside individual CSS rules explain what each rule is for without restating its values. When
+    editing, keep each comment at the level of the code it precedes: don't promote local detail
+    into the big-picture blocks, and don't repeat the big picture next to every function.
+
     I haven't added a copyright notice because I have zero idea of what the legal status of vibe-coded
     apps is at, and I don't actually care. Copy, steal, or pirate, whatever you may like about it.
     Please address any cease & desist letters to /dev/null
+  -->
+  <!--
+    OVERVIEW
+
+    A calculator for endurance athletes: one measured time trial and the day's
+    weather produce training paces, race projections and a speed duration
+    curve. The four sections chain in order:
+
+      1. Individual Time Trial: the race-day result, from which the
+         weather-adjusted ideal performance and VDOT are derived.
+      2. Training Pace Targets: method-specific paces for the workout's own
+         weather.
+      3. Race Time Projections: Riegel's formula on the ideal time trial,
+         estimated in section 2's workout weather — what could be raced in
+         the conditions of the coming session.
+      4. Speed Duration Curve: the critical-speed model, its training zones
+         and the modelled sessions, in the workout's weather.
+
+    Sections 2 and 4 are driven by one shared training model, so the paces
+    and the plotted circles can never disagree. The detailed specification of
+    each section precedes the code that implements it.
   -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Heat-Adjusted Running Calculator</title>
+  <!--
+    PAGE LAYOUT (UX SPEC)
+
+    A mobile-first single column of cards on one dark surface. On wide
+    screens sections 1-3 share a row as equal columns, with the settings
+    card at the top left over the first section; each section heading and
+    its card share one grid cell. Section 4 breaks out of the column as a
+    full-bleed canvas in the same surface colour, so the plot reads as one
+    unbroken chart rather than a widget inside a card. Concrete sizes and
+    breakpoints live only in the rules below; the notes near each rule
+    explain its intent.
+  -->
   <style>
     :root {
       --bg: #121212;
@@ -662,6 +706,12 @@
   </section>
 
   <script>
+    // PERSISTENCE: every input is saved to localStorage on each
+    // recalculation, under a versioned key so an old stored shape can be
+    // retired by bumping the version. Loading is forgiving: an unknown
+    // training method is ignored, the phase-arrow toggle always starts
+    // unchecked (a view choice should not surprise the user on reload),
+    // and corrupted storage falls back silently to DEFAULT_INPUTS.
     const STORAGE_KEY = 'running_calc_inputs_v13';
 
     // =====================================================================
@@ -708,68 +758,41 @@
     }
 
     // =====================================================================
-    // RIEGEL EXPONENT METHODOLOGY & SOURCE CITATION
-    // =====================================================================
-    // Source:
-    //   Prediction and Quantification of Individual Athletic Performance of Runners
-    //   Duncan A. J. Blythe, Franz J. Király
-    //
-    // Empirical range guidelines for Riegel's fatigue exponent:
-    //   - Novices: ~1.15 to 1.20 (higher fatigue deceleration over longer durations)
-    //   - Club runners: ~1.10 to 1.15
-    //   - Elites and Sub-elites: ~1.06 to 1.10 (lower fatigue rate over duration)
-    // Default setting: 1.15 (see DEFAULT_INPUTS)
-
-    // =====================================================================
-    // GLOBAL SETTINGS
-    // =====================================================================
-    //   Units (metric / imperial) and Output Style (pace / speed) apply to
-    //   every rate shown in sections 2, 3 and 4, including the section 4 y
-    //   axis and tooltips. They do not affect cached inputs: the ITT distance
-    //   stays in meters and D' stays in meters regardless of units.
-
-    // =====================================================================
-    // SECTION 2 METHODOLOGY: TRAINING METHODS AND THEIR PACE TARGETS
+    // TRAINING METHODS AND THEIR PACE TARGETS
     // =====================================================================
     //   Two training methods are modelled, each with its own section-2 paces
     //   and its own section-4 circles, produced by one shared model
-    //   (buildTrainingModel) so the two sections can never disagree:
-    //
-    //   * Bakken & Copeland. Intensities are Daniels/VDOT race paces
-    //     (computed from the flat, weather-adjusted ITT time via
-    //     calculateVDOT), pegged to each rep length by its race duration
-    //     (25 / 60 / 90 / 150 minutes). Sources: Marius Bakken, "The
-    //     Norwegian Method Applied" (prestissimo: 20-30 reps of 45s/15s, i.e.
-    //     a 20-30 minute session, anchored here at 25 minutes) and James
-    //     Copeland, "Norwegian Singles Method" (rep length <-> race-pace
-    //     pegging). Copeland paces his shortest reps as a 20-minute race; 25
-    //     minutes is used here instead, a deliberate choice to keep the 45s
-    //     reps easier than the 3min reps. Marius Bakken's own durations are
-    //     deliberately not modelled: his book and his online calculator
-    //     disagree by too much to pick a single value. The authors do not
-    //     prescribe circle durations; those come from the shared circle logic.
-    //
-    //   * Cusick & Sola. Intensities are all fractions of the aerobic component
-    //     (CS). prestissimo sits at the center of intensive arrow #2; like every
-    //     other Cusick tempo it is an ordinary circle defined by its speedFactor.
-    //     Sources: Tim Cusick's talk https://www.youtube.com/watch?v=t9cMtn3pe8A
-    //     and Javier Sola's talk https://www.youtube.com/watch?v=06WUp51q6IM.
-    //
-    //   Each method owns its tempos, sources and display label; they are
+    //   (buildTrainingModel) so the two sections can never disagree. Each
+    //   method owns its tempos, sources and display label; the two are
     //   computed differently and are therefore not merged into one table.
     //   TRAINING_METHODS is the single point of dispatch from the select.
     //
-    //   andante is deliberately NOT a method tempo. It is universal (identical
-    //   maths for either method), shown as a range in section 2, and drawn as a
-    //   slanted ellipse in section 4, so it lives in ANDANTE_TEMPO and in the
-    //   model's own andante object, completely independent of the selection.
-
-    // Bakken & Copeland: intensities are Daniels/VDOT race paces pegged to each
-    // rep length (raceMinutes). Sources: Marius Bakken, "The Norwegian Method
-    // Applied" (prestissimo: 20-30 x 45s/15s reps -> 20-30 min session -> the
-    // 25-min circle anchor); James Copeland, "Norwegian Singles Method"
-    // (rep length <-> race-pace pegging). Durations come from the shared circle
-    // logic; the authors do not prescribe them.
+    //   * Bakken & Copeland: intensities are Daniels/VDOT race paces pegged
+    //     to each rep length by its race duration. Sources: Marius Bakken,
+    //     "The Norwegian Method Applied" and James Copeland, "Norwegian
+    //     Singles Method". The shortest session is deliberately anchored at
+    //     SDC.prestissimoMinutes rather than Copeland's own anchor, keeping
+    //     the 45s reps easier than the 3min reps; Bakken's session durations
+    //     are deliberately not modelled, because his book and his online
+    //     calculator disagree by too much to pick a single value. Neither
+    //     author prescribes circle durations; those come from the shared
+    //     circle logic in buildTrainingModel.
+    //
+    //   * Cusick & Sola: intensities are fractions of the aerobic component
+    //     CS. prestissimo is CS exactly and sits at the centre of intensive
+    //     arrow #2; the other three tempos are extensive-phase work, with
+    //     presto anchored at TTE (its position on the curve sets the shared
+    //     duration ratio for the circles). Sources: Tim Cusick's talk
+    //     https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola's
+    //     talk https://www.youtube.com/watch?v=06WUp51q6IM. The tempo labels
+    //     are provisional placeholders; the code tolerates a missing label
+    //     with a fallback.
+    //
+    //   andante is deliberately NOT a method tempo. It is universal
+    //   (identical maths for either method), shown as a range in section 2
+    //   and drawn as a slanted ellipse in section 4, so it lives in
+    //   ANDANTE_TEMPO and in the model's own andante object, completely
+    //   independent of the selection.
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
       tempos: [
@@ -780,15 +803,8 @@
       ]
     };
 
-    // Cusick & Sola: intensities are fractions of the aerobic component CS.
-    // Sources: Tim Cusick, https://www.youtube.com/watch?v=t9cMtn3pe8A and
-    // Javier Sola, https://www.youtube.com/watch?v=06WUp51q6IM. prestissimo is
-    // 1.00 x CS (CS exactly) and is placed at the center of intensive arrow #2;
-    // the other three are extensive-phase work (the yellow "1" arrow span):
-    // presto, the fastest of the three, is anchored at TTE, and its position
-    // relative to the SDC sets the duration ratio that places them (see the
-    // TRAINING CIRCLES note in the section 4 methodology comment). It is an
-    // ordinary circle: only its duration is special-cased by method.
+    // Cusick & Sola tempos: speedFactor is the fraction of CS each tempo runs
+    // at; labels are provisional placeholders.
     const CUSICK_SOLA = {
       label: 'Cusick & Sola',
       phaseArrows: true,
@@ -800,10 +816,8 @@
       ]
     };
 
-    // The universal easy tempo. Not a method tempo: it is computed once
-    // from CS and the athlete parameters (see buildAndante), so both methods
-    // share the exact same range and ellipse. This descriptor only names it for
-    // the section-2 row.
+    // The universal easy tempo; this descriptor only names it for the
+    // section-2 row (the maths lives in buildAndante, see the spec above).
     const ANDANTE_TEMPO = { tempo: 'andante', label: 'Easy / recovery' };
 
     const TRAINING_METHODS = { bakkenCopeland: BAKKEN_COPELAND, cusickSola: CUSICK_SOLA };
@@ -843,6 +857,14 @@
       if (!isNaN(val)) el.value = val.toFixed(places);
     }
 
+    // WEATHER MODEL: hot (and cold) days slow every runner down, so a
+    // self-test from one day is only useful elsewhere once the day's
+    // conditions are divided back out. WBGT (wet bulb globe temperature)
+    // is used as the proxy for that stress: it combines heat, humidity and
+    // sun into one number, approximated here from temperature, dew point
+    // and sun exposure with a fixed wind and a latitude-typical solar
+    // irradiance. The resulting factor is a slowdown multiplier applied to
+    // times only, never to distances.
     function calculateWBGT(tempC, dewPointC, solarCondition, latitudeDeg = 43.6) {
       if (isNaN(tempC) || isNaN(dewPointC)) return 0;
 
@@ -875,6 +897,11 @@
       return (0.7 * tWb) + (0.2 * tG) + (0.1 * tD);
     }
 
+    // HEAT FACTOR: the WBGT-to-slowdown curve. Inside a neutral band the
+    // factor is exactly 1.0; away from it on either side the penalty grows
+    // super-linearly with WBGT, heat costing more than cold. The input is
+    // clamped to a sane WBGT range, so absurd weather cannot produce an
+    // absurd pace.
     function getHeatFactor(wbgtC) {
       if (isNaN(wbgtC)) return 1.0;
       const clampedWbgt = Math.max(-20.0, Math.min(40.0, wbgtC));
@@ -890,6 +917,11 @@
       return 1.0;
     }
 
+    // VDOT: Daniels' race-pace model, used in both directions. Forwards
+    // (calculateVDOT) turns a race result into the single fitness number
+    // shown in section 1; backwards (vdotVelocityForDuration) turns that
+    // number plus a duration into the pace a runner of that fitness can
+    // hold, which is where Bakken & Copeland's race-pegged paces come from.
     function calculateVDOT(distanceMeters, timeSeconds) {
       if (!distanceMeters || !timeSeconds || distanceMeters <= 0 || timeSeconds <= 0) return 0;
       const tMin = timeSeconds / 60.0;
@@ -919,12 +951,25 @@
       return (-b + Math.sqrt(discriminant)) / (2 * a);
     }
 
+    // Riegel's fatigue exponent: how much slower an athlete gets as race
+    // distance grows. Source: "Prediction and Quantification of Individual
+    // Athletic Performance of Runners", Duncan A. J. Blythe, Franz J. Király.
+    // Empirical range guidelines: novices fatigue fastest, elites slowest;
+    // the section 3 help text carries the ranges as user-facing guidance, and
+    // the default lives in DEFAULT_INPUTS.
     function riegelTime(anchorDistanceMeters, anchorTimeSeconds, targetDistanceMeters, exponent) {
       if (!anchorDistanceMeters || !anchorTimeSeconds || !targetDistanceMeters || !exponent) return 0;
       if (anchorDistanceMeters <= 0 || anchorTimeSeconds <= 0 || targetDistanceMeters <= 0 || exponent <= 0) return 0;
       return anchorTimeSeconds * Math.pow(targetDistanceMeters / anchorDistanceMeters, exponent);
     }
 
+    // UNITS AND OUTPUT STYLE: presentation only. Metric/imperial and
+    // pace/speed change every rate shown to the user — sections 2, 3 and 4,
+    // including the section 4 y axis and tooltips — but never the model or
+    // the inputs: distances stay in meters and temperatures in °C regardless
+    // of the setting, and nothing is converted on load or save. Section 4
+    // works in km/h internally. Because pace and speed order a range in
+    // opposite directions, ranges print slow end first in both styles.
     const METERS_PER_MILE = 1609.344;
 
     function getUnitPrefs() {
@@ -1060,51 +1105,14 @@
     }
 
     // =====================================================================
-    // SECTION 4 METHODOLOGY: SPEED DURATION CURVE (critical speed model)
+    // SECTION 4 PLOT: the speed duration curve and its training zones
     // =====================================================================
-    //   TRAINING-WEATHER VIEW: this section plots section 2's workout weather,
-    //   not perfect weather. The ITT star is section 1's result translated by
-    //   the workout heat factor (woIdealSec = idealTtSec * woHeatFactor), and
-    //   CS is re-solved through that translated point, so the star always lies
-    //   on the curve and the weather is absorbed into CS. D', TTE and the
-    //   decay describe the athlete rather than any day and are never
-    //   heat-adjusted. Every training circle speed is weather-adjusted in both
-    //   sections (buildTrainingModel applies it once), so sections 2 and 4 can
-    //   never disagree and no layer here divides by a heat factor again.
-    //
     //   Plots the SDC against duration on a log axis, modelled on a power
     //   duration curve. The model is evaluated in km/h; only the
     //   presentation follows the global settings: speed style labels the y
     //   axis in km/h or mph, pace style keeps the same axis positions but
     //   labels them with round paces (fastest at the top), and the tooltip
-    //   reports the rate in the selected style and unit. The area under the
-    //   curve is painted by duration, and the sum of the two contributions is
-    //   the SDC itself.
-    //
-    //   Aerobic contribution Ae(T):
-    //     Ae(T) = CS                                       for T <= TTE
-    //     Ae(T) = CS * (1 - d * log2(T / TTE))             for T > TTE
-    //     where d is the decay expressed as a fraction of CS.
-    //     So the curve is flat at CS until TTE, then loses d of CS for every
-    //     doubling of duration past TTE (a straight line in the semilog plot
-    //     only while d is small, since a log2 term is not linear in log10).
-    //     d is bounded below 1 so the aerobic contribution stays positive.
-    //
-    //   Anaerobic contribution An(T):
-    //     An(T) = (D' / 1000) * 60 / T
-    //     where D' is the finite anaerobic distance capacity (the 1/T decay is
-    //     the critical-speed model's own fade; no extra taper is applied).
-    //
-    //   SDC: P(T) = Ae(T) + An(T).
-    //
-    //   CS is solved so that P(T0) equals the section-1 ITT speed V0, where T0
-    //   is the weather-adjusted ITT duration. Because A(T) is linear in CS,
-    //   the solve is closed form: CS = (V0 - An(T0)) / (Ae(T0) / CS).
-    //
-    //   D' defaults to 150 m, TTE to 30 min (JSAMS 2022; see
-    //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext) and the
-    //   decay at 2x TTE to 20.0%, a value typical of recreational runners
-    //   (one decimal place is supported, e.g. 17.5%).
+    //   reports the rate in the selected style and unit.
     //
     //   VISUAL DESIGN: the plot is built in layers, each answering one
     //   question an athlete asks about a duration:
@@ -1129,7 +1137,7 @@
     //   area, your durability will increase, and that will cause your
     //   Decay at 2x TTE (%) to gradually lower, which flattens your SDC.
     //
-    //   The remaining layers:
+    //   The remaining layers, painted in order:
     //     - the opaque gray slab fills from the bottom of the plot up to the
     //       area under the curve shifted down by a constant amount. This
     //       is not where you need to be training.
@@ -1139,30 +1147,35 @@
     //     - the bright red curve is the athlete's own limit, the one line the
     //       band and the gray area are anchored to;
     //     - the ITT star is the single measured data point, drawn straight
-    //       after the curve it was fitted to; because it is inside the plot
-    //       group it is clipped to the plot area, like the curve itself;
-    //   The palette lives once in SDC_PALETTE; every layer reads its colours
-    //   from there.
+    //       after the curve it was fitted to;
+    //     - the andante ellipse and then the training circles annotate the
+    //       band on top of everything else.
+    //   All of these live inside the clipped plot group, so the curve, the
+    //   star and the ellipse are clipped to the plot area; the arrow labels
+    //   are the one exception, appended outside the group so they are never
+    //   clipped off their arrows. The palette lives once in SDC_PALETTE;
+    //   every layer reads its colours from there.
     //
-    //   OPTIONAL CUSICK & SOLA ARROWS: the two yellow numbered arrows describe
-    //   the Cusick & Sola phase model and exist only for that training method.
+    //   OPTIONAL CUSICK & SOLA ARROWS: the two numbered arrows describe the
+    //   Cusick & Sola phase model and exist only for that training method.
     //   They are drawn only when the "View Cusick & Sola extensive (1), and
     //   intensive (2) phases" toggle is checked (the toggle itself is hidden
     //   under Bakken & Copeland); it is off by default.
     //
-    //   The yellow "Phase 1: Extensive Aerobic" arrow: a right-pointing arrow
-    //   spanning the first phase of the Cusick & Sola model. This arrow
-    //   is drawn whenever its own geometry is valid (tip right of the
-    //   shaft, positive y span), and never gated on a curve crossing.
+    //   Arrow 1 ("Phase 1: Extensive Aerobic") names the moderately hard,
+    //   repeatable sessions just below the curve — the golden-zone work
+    //   that lifts critical speed over time. It is placed purely from TTE
+    //   (x) and SDC(TTE) (y), never by searching for where the curve crosses
+    //   its y-anchors: the curve carries on towards zero past the plot's
+    //   duration cutoff, so such a crossing could fall outside the plotted
+    //   domain even when the arrow itself is well defined.
     //
-    //   The orange "Phase 2: Intensive Aerobic" arrow: another right-pointing
-    //   arrow. Cusick & Sola's prestissimo is pinned at this arrow's rectangle center.
-    //   It is drawn as a training circle (so it hovers) independently of the
-    //   arrow toggle.
-    //
-    //   The safe end of the frequency colours is the easy run's own starting
-    //   duration, drawn from the same buildAndante values as the ellipse, not
-    //   from the extensive-phase circles.
+    //   Arrow 2 ("Phase 2: Intensive Aerobic") names the sharper work at
+    //   critical speed itself — fast, effective, and sustainable only in
+    //   small doses. It is centred on Cusick & Sola's prestissimo, but that
+    //   tempo is an ordinary training circle: it is drawn (and hovers)
+    //   independently of the arrow toggle, and only shares the arrow's
+    //   centre.
     //
     //   The only place chart colours are declared. OKLCH anchors keep the
     //   frequency-colour ramp perceptually even (equal steps look like equal
@@ -1255,6 +1268,37 @@
       decay: DEFAULT_INPUTS.sdcDecay
     };
 
+    // =====================================================================
+    // SDC MODEL: the critical-speed model behind the curve
+    // =====================================================================
+    //   Speed at a duration T is the sum of two contributions.
+    //
+    //   Aerobic contribution Ae(T):
+    //     Ae(T) = CS                                       for T <= TTE
+    //     Ae(T) = CS * (1 - d * log2(T / TTE))             for T > TTE
+    //     where d is the decay expressed as a fraction of CS.
+    //     So the curve is flat at CS until TTE, then loses d of CS for every
+    //     doubling of duration past TTE (a straight line in the semilog plot
+    //     only while d is small, since a log2 term is not linear in log10).
+    //     d is bounded below 1 so the aerobic contribution stays positive.
+    //
+    //   Anaerobic contribution An(T):
+    //     An(T) = (D' / 1000) * 60 / T
+    //     where D' is the finite anaerobic distance capacity (the 1/T decay is
+    //     the critical-speed model's own fade; no extra taper is applied).
+    //
+    //   SDC: P(T) = Ae(T) + An(T).
+    //
+    //   CS is solved so that P(T0) equals the ITT speed, where T0 is the
+    //   weather-adjusted ITT duration; because Ae(T) is linear in CS, the
+    //   solve is closed form (solveCriticalSpeed).
+    //
+    //   D', TTE and the decay describe the athlete, not any particular day,
+    //   so they are never heat-adjusted. The D' and TTE defaults come from
+    //   JSAMS 2022 (see
+    //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext); the
+    //   decay default is typical of recreational runners, and the input
+    //   accepts one decimal place. The values live in DEFAULT_INPUTS.
     function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
       if (tMinutes <= tteMinutes) return 1;
       return 1 - decayFraction * Math.log2(tMinutes / tteMinutes);
@@ -1396,24 +1440,25 @@
       return color;
     }
 
-    //   The one model behind sections 2 and 4. Section 4 plots section 2's
-    //   workout weather, so every circle speed is already weather-adjusted and
-    //   no consumer applies another heat factor:
+    //   The one model behind sections 2 and 4, expressed in the workout's
+    //   own weather rather than perfect weather: the ITT star is section 1's
+    //   result translated by the workout heat factor (woIdealSec =
+    //   idealTtSec * woHeatFactor), and CS is solved through that translated
+    //   point, so the star always lies on the curve and the weather is
+    //   absorbed into CS.
+    //   Every circle speed is therefore already weather-adjusted here, and no
+    //   consumer applies another heat factor:
     //     - Bakken & Copeland speeds are VDOT race paces divided by
     //       woHeatFactor;
-    //     - Cusick & Sola speeds are speedFactor x CS, with CS solved through
-    //       the ITT translated into workout weather (prestissimo is 1.00 x CS,
-    //       i.e. CS exactly).
+    //     - Cusick & Sola speeds are speedFactor x CS.
     //   Speed and duration are resolved by one small pair of resolvers per
-    //   method (bakkenRowSpeed / bakkenRowDuration, cusickRowSpeed /
-    //   cusickRowDuration), so each method's rules stay explicit and there is
-    //   no shared function with per-flag branching.
+    //   method (rowSpeed / rowDuration), so each method's rules stay explicit
+    //   and there is no shared function with per-flag branching.
     //   andante is NOT part of the tempo loop: it is computed once from CS and
     //   the athlete parameters by buildAndante, using the method's own presto
     //   and allegro circle durations as its range ends.
-    //   D', TTE and the decay are athlete parameters and are never
-    //   heat-adjusted. The inputs are section 4's D'/TTE/decay; the layout
-    //   (circles, phase arrows) follows the selected training method.
+    //   The inputs are section 4's D'/TTE/decay; the layout (circles, phase
+    //   arrows) follows the selected training method.
     function buildTrainingModel({ idealTtSec, ttDistance, idealVdot, woHeatFactor, method }) {
       const inputs = sdcInputs();
       const woIdealSec = (idealTtSec > 0 && woHeatFactor > 0) ? idealTtSec * woHeatFactor : 0;
@@ -1441,10 +1486,6 @@
       const curveDurationOf = speed =>
         sdcDurationAtSpeed(speed, csValue, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
 
-      //   Each method gets its own explicit speed and duration rules, so there
-      //   is no shared function with per-flag branching. Cusick speeds are
-      //   uniformly speedFactor x CS (prestissimo is 1.00 x CS); Bakken speeds
-      //   are VDOT race paces divided by woHeatFactor.
       const isCusick = method === CUSICK_SOLA;
       const rowSpeed = isCusick
         ? row => csValue * row.speedFactor
@@ -1453,19 +1494,21 @@
 
       //   The extensive-phase circles sit at a fixed fraction of the curve's
       //   duration at their own speed; the fraction is anchored on presto,
-      //   which sits at TTE. Shared by both methods.
+      //   which sits at TTE. Shared by both methods: it keeps every circle
+      //   at the same relative effort under the curve, whatever the athlete
+      //   or the weather.
       const anchorIndex = Math.max(0, method.tempos.findIndex(row => row.tempo === 'presto'));
       const ratio = Math.max(SDC.trainingCircleMinRatio, curveDurationOf(speeds[anchorIndex]) / inputs.tte);
 
-      //   The center of intensive arrow #2, used as Cusick's prestissimo x.
-      //   On the log x axis it is the geometric mean of the arrow's two edge
-      //   durations (TTE - 20 and TTE - 15), ~TTE - 17:45.
+      //   The centre of intensive arrow #2, used as Cusick's prestissimo x:
+      //   on the log x axis a rectangle's centre is the geometric mean of
+      //   its edge durations.
       const arrow2CenterMinutes = Math.sqrt(
         (inputs.tte - SDC.arrow2LeftOffsetMinutes) * (inputs.tte - SDC.arrow2RightOffsetMinutes));
 
       //   Durations are the ratio-placed curve duration for every tempo except
-      //   prestissimo, which has its own anchor: Bakken's fixed 25-minute
-      //   session, Cusick's arrow-2 center.
+      //   prestissimo, which has its own anchor: Bakken's fixed session anchor
+      //   (SDC.prestissimoMinutes), Cusick's arrow-2 centre.
       const rowDuration = (row, speed) => (row.tempo === 'prestissimo')
         ? (isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes)
         : curveDurationOf(speed) / ratio;
@@ -1525,31 +1568,14 @@
       };
     }
 
-    //   FREQUENCY COLOURS: the horizontal colour ramp the IntensityBand is
-    //   painted with. It encodes training frequency and volume against
-    //   duration: how often an athlete runs in each duration region, and how
-    //   much of the weekly volume lands there. It is not a difficulty, pace or
-    //   effort scale. The anchors below are based on the athlete's own landmarks,
-    //   rather than fixed in place.
-    //
-    //   What each colour means:
-    //     - dangerRed: the durations the athlete rarely trains at;
-    //     - cautionOrangeRed: the intensive phase, from arrow #2's left edge;
-    //     - warmOrange: the transitional build towards the golden zone;
-    //     - golden: Bakken's golden zone, where the bulk of the hard sessions
-    //       happen;
-    //     - greenYellow: transition towards easy runs;
-    //     - safeGreen: the longer easy / recovery runs where most of the training happens
-    //   The gradient and the phase-arrow tints both resolve their colours from
-    //   these same anchors, so an arrow and the band it names can never
-    //   disagree at any weather or ratio.
-    //
-    //   Only the safeGreen anchor is andante's: it starts where the andante
-    //   ellipse starts, resolved from the same buildAndante values the ellipse
-    //   is drawn from, so the band's "safe" end and the ellipse always agree
-    //   about where easy running begins. greenYellow keeps its own
-    //   greenYellowFactor multiple of allegro, so the transition into the easy
-    //   range is unchanged.
+    //   The anchor list behind the frequency-colour ramp, in order: red at
+    //   the rarely-trained short durations, amber at the intensive phase's
+    //   left edge, golden across the extensive-phase circles (Bakken's
+    //   golden zone, where the bulk of the hard sessions happen), then the
+    //   greens into the easy / recovery runs. The gradient and the
+    //   phase-arrow tints both resolve their colours from this one list, so
+    //   an arrow and the band it names can never disagree at any weather or
+    //   ratio.
     function sdcFrequencyColorAnchors(inputs, layout) {
       const { tte } = inputs;
       // The golden stretch spans the extensive-phase training circles: it
@@ -1713,13 +1739,10 @@
       }));
       defs.appendChild(clip);
 
-      // The intensity band's edges are feathered by narrowing the band at both
-      // edges by intensityBandBlurRadius and blurring the result vertically by
-      // the same amount. The Gaussian's spread then carries the colour back
-      // out to the curve and down to the gray slab, so each edge fades over
-      // roughly that inset. The inset is the radius converted from pixels to
-      // km/h, so the inset and the blur always stay the same width on screen,
-      // whatever the plot's height.
+      // The intensity band's edges are feathered by blurring the band
+      // vertically; the band itself is inset by the same radius before
+      // blurring (see the inset note below), so the Gaussian's spread
+      // carries the colour back out to the curve and down to the gray slab.
       const intensityBandBlur = sdcSvgElement('filter', {
         id: 'sdcIntensityBandBlur',
         filterUnits: 'userSpaceOnUse',
@@ -1786,10 +1809,7 @@
       // The gray area is the area under the SDC shifted down by a constant
       // amount, so its top edge sits just below the curve at TTE. The
       // IntensityBand is the strip between that shifted curve and the curve
-      // itself, so it hugs the curve over the gray. Its upper edge is the SDC
-      // and its lower edge is the SDC shifted down by intensityBandShift, so
-      // the floor line is named for the band's own viewpoint: it is the top of
-      // the gray slab only when seen from the slab below.
+      // itself, so it hugs the curve over the gray.
       //
       // The geometry answers "which intensities, at this duration, do we train
       // at"; the frequency colours answer "how much do we train there" and are
@@ -1798,8 +1818,8 @@
       // about intensity.
       const intensityBandShift = (1 - SDC_FREQUENCY_COLOR.intensityBandTopFraction) * totalAt(inputs.tte);
       const intensityBandFloorAt = t => Math.max(0, totalAt(t) - intensityBandShift);
-      // The band is narrowed at both edges before the blur, so the Gaussian's
-      // spread brings the feathers back to the curve and the gray slab.
+      // The inset is the blur radius converted from pixels to km/h, so the
+      // feather stays the same width on screen whatever the plot's height.
       // Arrows, circles and the curve are drawn later and stay crisp.
       const intensityBandInset = SDC.intensityBandBlurRadius / (plotBottom - plotTop) * SDC.maxSpeed;
       const intensityBandInnerFloorAt = t => intensityBandFloorAt(t) + intensityBandInset;
@@ -1817,19 +1837,8 @@
         !!document.getElementById('sdcShowCusickSolaPhases')?.checked;
       const arrowLabels = [];
 
-      // The numbered arrows mark phases 1 and 2 of the industry power-duration
-      // curve model, as described in the talks by Tim Cusick
-      // (https://www.youtube.com/watch?v=t9cMtn3pe8A) and Javier Sola
-      // (https://www.youtube.com/watch?v=06WUp51q6IM). They are optional and
-      // exist only for the Cusick & Sola method: the toggle is hidden for
-      // Bakken & Copeland, and when shown it keeps the arrows hidden by
-      // default.
-      //
-      // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
-      // section 4 methodology comment above. It never searches for where the
-      // curve crosses its y-anchors: the curve carries on towards zero past the
-      // 180 min plot cutoff, so such a crossing may fall outside 3-180 min even
-      // though the arrow itself is perfectly defined.
+      // The optional phase arrows; placement rules are specified in the
+      // section 4 methodology comment above.
       if (showPhases) {
         const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.decay);
         const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
@@ -1959,6 +1968,8 @@
         'stroke-dasharray': '10 4'
       }));
 
+      // The star is drawn only when it lands inside the plotted domain, like
+      // every other marker.
       if (ttMinutes >= SDC.minMinutes && ttMinutes <= SDC.maxMinutes && ttSpeed <= SDC.maxSpeed) {
         const cx = xScale(ttMinutes);
         const cy = yScale(ttSpeed);
@@ -1979,14 +1990,11 @@
       let andanteEl = null;
 
       //   andante: the easy tempo, drawn as a slanted ellipse that hugs the
-      //   SDC from andanteShortMultiplier x presto (short, fast end) to
-      //   andanteLongMultiplier x allegro (long, slow end). Past
-      //   TTE the SDC is CS * (1 - d * log2(T / TTE)) and andante is
-      //   SDC.andanteEasyFactor of it with the anaerobic term assumed zero, so
-      //   the ellipse's long axis runs along the andanteEasyFactor line between
-      //   those two durations and its tilt matches the curve's post-TTE
-      //   inclination. It sits just below the SDC (which passes through its
-      //   fast end), over the curve and under the training circles.
+      //   SDC between its two range ends (the range itself is specified in
+      //   buildAndante). Its tilt matches the curve's post-TTE inclination
+      //   because the range speeds are taken from the same decayed aerobic
+      //   line the curve follows. It sits over the curve and under the
+      //   training circles.
       if (model.andante) {
         const shortT = model.andante.shortDurationMin;
         const longT = model.andante.longDurationMin;
@@ -2301,6 +2309,12 @@
       if (plot) plot.innerHTML = '<div class="sdc-empty">Enter a valid time trial in section 1.</div>';
     }
 
+    // DEGRADED STATES: whenever the inputs cannot produce a model — an
+    // invalid time trial, or a curve that cannot be fitted — every output is
+    // reset to a unit-aware placeholder, hidden rows included, and the plot
+    // shows a plain-language message instead. The method chrome (labels,
+    // heading, toggle visibility) is written before any validity guard in
+    // recalculate(), so no stale text survives a method switch.
     function resetOutputFields() {
       const { units, style } = getUnitPrefs();
       const pacePlaceholder = style === 'speed'
@@ -2351,10 +2365,9 @@
         : DEFAULT_TRAINING_METHOD;
       const method = TRAINING_METHODS[methodKey];
 
-      // The method-driven chrome is written before any validity guard so it
-      // survives invalid states. This is the only writer of the section-2
-      // labels and sublabels (the HTML holds them empty), and it rewrites
-      // hidden rows too, so a method switch can never show stale text.
+      // The section-2 labels and sublabels: this is their only writer (the
+      // HTML holds them empty); see the DEGRADED STATES note above
+      // resetOutputFields for why this runs before any validity guard.
       ['prestissimo', 'presto', 'vivace', 'allegro'].forEach(tempo => {
         const row = method.tempos.find(candidate => candidate.tempo === tempo);
         const rowEl = document.getElementById(tempoElementId('row', tempo));
@@ -2396,6 +2409,13 @@
 
       const ttTimeSec = (ttHours * 3600) + (ttMinutes * 60) + ttSeconds;
 
+      // Two weathers, one pipeline: the race-day weather divides back out of
+      // the time trial to give the ideal performance and VDOT; the workout
+      // weather then re-slows the ideal time for the session. Sections 2, 3
+      // and 4 are all expressed in the workout weather, and that is
+      // deliberate: section 3's projections are Riegel on the ideal time
+      // multiplied by the workout factor, so they answer "what could I race
+      // in these conditions", matching the section 2 label in the UI.
       const ttWbgt = calculateWBGT(ttTemp, ttDew, ttSolar);
       const ttHeatFactor = getHeatFactor(ttWbgt);
 
