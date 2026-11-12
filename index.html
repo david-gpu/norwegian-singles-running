@@ -1185,7 +1185,7 @@
       warmOrange:  'oklch(0.72 0.16 55)',
       golden:      'oklch(0.82 0.16 85)',
       greenYellow: 'oklch(0.82 0.14 115)',
-      safe:        'oklch(0.68 0.14 150)',
+      safeGreen:   'oklch(0.68 0.14 150)',
       training:    'oklch(0.52 0.01 260)',
       sdc:         'oklch(0.62 0.22 27)',
       starFill:    'oklch(0.62 0.22 27)',
@@ -1211,6 +1211,10 @@
     //   The circles are drawn as outlines of the golden zone, dimmed so they
     //   annotate the band without competing with the curve.
     SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
+
+    //   andante's ellipse is stroked in the safe green, dimmed to keep it a
+    //   quiet annotation while still reading as the "safe" end of the ramp.
+    SDC_ZONE.andanteOutline = sdcScaleOklchLightness(SDC_PALETTE.safeGreen, 0.75);
 
     const SDC = {
       minMinutes: 3,
@@ -1530,8 +1534,8 @@
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
         { t: allegro * SDC_ZONE.greenYellowFactor, color: SDC_PALETTE.greenYellow },
-        { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safe },
-        { t: SDC.maxMinutes, color: SDC_PALETTE.safe }
+        { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safeGreen },
+        { t: SDC.maxMinutes, color: SDC_PALETTE.safeGreen }
       ];
     }
 
@@ -1951,7 +1955,7 @@
             ry: halfWidth.toFixed(2),
             transform: `rotate(${angle.toFixed(2)} ${cx.toFixed(2)} ${cy.toFixed(2)})`,
             fill: 'none',
-            stroke: sdcColorToHex(SDC_ZONE.circleOutline),
+            stroke: sdcColorToHex(SDC_ZONE.andanteOutline),
             'stroke-width': 1.5,
             'stroke-dasharray': '6 4',
             class: 'sdc-circle'
