@@ -1198,7 +1198,7 @@
     //   steps) and keep the high-frequency stretch of the band the same hue as
     //   the Cusick & Sola arrows.
     const SDC_PALETTE = {
-      danger:      'oklch(0.45 0.16 25)',
+      dangerRed:   'oklch(0.45 0.16 25)',
       caution:     'oklch(0.58 0.15 42)',
       warmOrange:  'oklch(0.72 0.16 55)',
       golden:      'oklch(0.82 0.16 85)',
@@ -1559,7 +1559,7 @@
       const allegro = (circleDurations.find(c => c.tempo === 'allegro')
         ?? circleDurations[circleDurations.length - 1]).durationMin;
       return [
-        { t: SDC.minMinutes, color: SDC_PALETTE.danger },
+        { t: SDC.minMinutes, color: SDC_PALETTE.dangerRed },
         { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.caution },
         { t: presto - SDC_FREQUENCY_COLOR.warmOrangeLead, color: SDC_PALETTE.warmOrange },
         { t: presto, color: SDC_PALETTE.golden },
