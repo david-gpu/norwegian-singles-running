@@ -1537,19 +1537,15 @@
     //   painted with. It encodes training frequency and volume against
     //   duration: how often an athlete runs in each duration region, and how
     //   much of the weekly volume lands there. It is not a difficulty, pace or
-    //   effort scale. The anchors below are the athlete's own landmarks rather
-    //   than fixed minutes, so the golden stretch of the ramp (Bakken's
-    //   "golden zone") always spans the same training role even when TTE,
-    //   critical speed or the chosen method move every duration on the plot.
+    //   effort scale. The anchors below are based on the athlete's own landmarks,
+    //   rather than fixed in place.
     //
     //   What each colour means:
-    //     - danger and caution: the durations the athlete never or rarely
-    //       trains, at or above the curve and around or above registration;
+    //     - dangerRed: the durations the athlete rarely trains at
     //     - warmOrange: the transitional build towards the golden zone;
-    //     - golden: the golden zone itself, where the bulk of the volume is
-    //       run;
-    //     - greenYellow and safeGreen: the longer, steadier work where
-    //       training continues but thins out.
+    //     - golden: Bakken's golden zone, where the bulk of the hard sessions happen
+    //     - greenYellow: transition towards easy runs
+    //     - safeGreen: the longer easy / recovery runs where most of the training happens
     //   The gradient and the phase-arrow tints both resolve their colours from
     //   these same anchors, so an arrow and the band it names can never
     //   disagree at any weather or ratio.
