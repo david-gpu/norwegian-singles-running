@@ -31,16 +31,17 @@
     OVERVIEW
 
     A calculator for endurance athletes: one measured time trial and the day's
-    weather produce training paces, race projections and a speed duration
+    weather produce training paces, race time estimates and a speed duration
     curve. The four sections chain in order:
 
       1. Individual Time Trial: the race-day result, from which the
          weather-adjusted ideal performance and VDOT are derived.
       2. Training Pace Targets: method-specific paces for the workout's own
          weather.
-      3. Race Time Projections: Riegel's formula on the ideal time trial,
-         estimated in section 2's workout weather — what could be raced in
-         the conditions of the coming session.
+      3. Race Time Estimates: read off section 4's speed duration curve as
+         the constant pace held for the whole race (D = v(T)·T), in section
+         2's workout weather — what could be raced in the conditions of the
+         coming session.
       4. Speed Duration Curve: the critical-speed model, its training zones
          and the modelled sessions, in the workout's weather.
 
@@ -198,6 +199,12 @@
       font-size: 0.9rem;
       font-weight: 600;
       color: #ffffff;
+      text-align: right;
+    }
+
+    /* Section 3's debug comparison: the model estimate over its Riegel
+       reference, both right-aligned in the row's value column. */
+    .metric-value-stack {
       text-align: right;
     }
 
@@ -641,9 +648,9 @@
   </div>
   </div>
 
-  <!-- ===================== SECTION 3: RACE TIME PROJECTIONS ===================== -->
+  <!-- ===================== SECTION 3: RACE TIME ESTIMATES ===================== -->
   <div class="section-column">
-  <div class="section-heading">3 &middot; Race Time Projections</div>
+  <div class="section-heading">3 &middot; Race Time Estimates</div>
   <div class="card">
     <div class="subsection-label">Inputs</div>
 
@@ -659,15 +666,24 @@
     <div class="metric-sublabel" style="margin: 0 0 8px;">Under the same weather conditions as section 2</div>
     <div class="metric-row">
       <div class="metric-label">5K</div>
-      <div class="metric-value" id="pred5k">--:--:-- (--:-- /km)</div>
+      <div class="metric-value-stack">
+        <div class="metric-value" id="pred5k">--:--:-- (--:-- /km)</div>
+        <div class="metric-sublabel" id="riegel5k">Riegel: --:--:--</div>
+      </div>
     </div>
     <div class="metric-row">
       <div class="metric-label">10K</div>
-      <div class="metric-value" id="pred10k">--:--:-- (--:-- /km)</div>
+      <div class="metric-value-stack">
+        <div class="metric-value" id="pred10k">--:--:-- (--:-- /km)</div>
+        <div class="metric-sublabel" id="riegel10k">Riegel: --:--:--</div>
+      </div>
     </div>
     <div class="metric-row">
       <div class="metric-label">Half Marathon</div>
-      <div class="metric-value" id="predHm">--:--:-- (--:-- /km)</div>
+      <div class="metric-value-stack">
+        <div class="metric-value" id="predHm">--:--:-- (--:-- /km)</div>
+        <div class="metric-sublabel" id="riegelHm">Riegel: --:--:--</div>
+      </div>
     </div>
   </div>
   </div>
@@ -712,7 +728,7 @@
     // training method is ignored, the phase-arrow toggle always starts
     // unchecked (a view choice should not surprise the user on reload),
     // and corrupted storage falls back silently to DEFAULT_INPUTS.
-    const STORAGE_KEY = 'running_calc_inputs_v13';
+    const STORAGE_KEY = 'running_calc_inputs_v15';
 
     // =====================================================================
     // DEFAULT INPUTS
@@ -738,8 +754,8 @@
       woDew: WEATHER_DEFAULTS.dewC,
       woSolar: WEATHER_DEFAULTS.solar,
       sdcDPrime: 150,
-      sdcTTE: 30,
-      sdcDecay: 20
+      sdcTTE: 35,
+      sdcDecay: 17
     };
 
     //   Writes every default into its input, formatting the non-integer ones
@@ -951,15 +967,14 @@
       return (-b + Math.sqrt(discriminant)) / (2 * a);
     }
 
-    // Riegel's fatigue exponent: how much slower an athlete gets as race
-    // distance grows. Source: "Prediction and Quantification of Individual
-    // Athletic Performance of Runners", Duncan A. J. Blythe, Franz J. Király.
-    // Empirical range guidelines: novices fatigue fastest, elites slowest;
-    // the section 3 help text carries the ranges as user-facing guidance, and
-    // the default lives in DEFAULT_INPUTS.
+    //   DEBUG REFERENCE ONLY: the Riegel prediction section 3 used before the
+    //   SDC took over, kept so the two can be read side by side. It is not
+    //   part of the model: section 3's own estimates come from the SDC via
+    //   sdcRaceTimeMinutes. The comparison line is driven by section 3's own
+    //   editable Riegel Exponent input.
     function riegelTime(anchorDistanceMeters, anchorTimeSeconds, targetDistanceMeters, exponent) {
-      if (!anchorDistanceMeters || !anchorTimeSeconds || !targetDistanceMeters || !exponent) return 0;
-      if (anchorDistanceMeters <= 0 || anchorTimeSeconds <= 0 || targetDistanceMeters <= 0 || exponent <= 0) return 0;
+      if (!(anchorDistanceMeters > 0) || !(anchorTimeSeconds > 0) ||
+          !(targetDistanceMeters > 0) || !(exponent > 0)) return 0;
       return anchorTimeSeconds * Math.pow(targetDistanceMeters / anchorDistanceMeters, exponent);
     }
 
@@ -1329,6 +1344,77 @@
       for (let i = 0; i < 60; i++) {
         const mid = (lo + hi) / 2;
         if (sdcSpeedAt(mid, cs, dPrimeMeters, tteMinutes, decayFraction) > speed) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    }
+
+    //   SECTION 3 RACE TIME ESTIMATES. Each point (T, v) on the SDC means
+    //   "speed v can be held for duration T", so a race of distance D is run
+    //   at the one constant pace sustainable for the whole of it: the
+    //   estimate is the duration T at which that pace covers exactly D,
+    //   i.e. D = v(T)·T. Below TTE this is the classical critical-speed
+    //   prediction D = CS·T + D' (the anaerobic term is D'-meters-worth of
+    //   pace, contributing exactly D' meters at any duration), so the solve
+    //   is closed form: T = (D - D') / (CS in m/min). Above TTE the decay
+    //   term adds CS·T·decay·log2(T/TTE), a T·ln T equation with no
+    //   elementary closed form, but it is smooth and strictly increasing on
+    //   the ascending branch, so 60 iterations of bisection (the
+    //   sdcDurationAtSpeed idiom) converge to machine precision.
+    function sdcDistanceAt(tMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) {
+      // v(T) in km/h times T minutes is v(T)·T·(1000/60) meters.
+      return sdcSpeedAt(tMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) *
+             tMinutes * (1000 / 60);
+    }
+
+    //   Race duration in minutes for a distance in meters, or null when the
+    //   model cannot express the race: D at/below D', D below the curve's
+    //   3-minute end, or D beyond the farthest the curve can reach (see the
+    //   peak below). Callers show the placeholder on null.
+    //
+    //   The solve spans the curve's whole valid horizon, NOT section 4's
+    //   180-minute display cutoff, so a race may be estimated past the
+    //   plotted range as long as the curve still reaches it. distance(T)
+    //   = v(T)·T rises to a peak and then falls: the anaerobic term fades
+    //   as 1/T and the log2 decay eventually drives the aerobic term to
+    //   zero. The peak sits where d(distance)/dT = 0, at
+    //   TTE·2^((1 - d/ln2)/d); beyond it no duration reaches further, so a
+    //   longer race is genuinely outside the model and returns null. For
+    //   d >= ln2 the peak lies at or before TTE, so anything the closed form
+    //   did not already answer is out of reach.
+    //
+    //   Below TTE the solve is closed form (classical critical speed); above
+    //   it distance is strictly increasing on [TTE, peak], so a geometric
+    //   bracket followed by 60 bisections finds the first crossing to machine
+    //   precision. The bracket doubles from TTE rather than starting at the
+    //   peak, so a small decay (peak astronomically far out) still converges.
+    function sdcRaceTimeMinutes(distanceMeters, cs, dPrimeMeters, tteMinutes, decayFraction) {
+      if (!(distanceMeters > 0) || !(cs > 0) || !(tteMinutes > 0)) return null;
+      if (!(dPrimeMeters >= 0)) return null;
+
+      const closedFormMinutes = (distanceMeters - dPrimeMeters) / (cs * 1000 / 60);
+      if (closedFormMinutes <= 0) return null;
+      if (closedFormMinutes <= tteMinutes) {
+        return closedFormMinutes >= SDC.minMinutes ? closedFormMinutes : null;
+      }
+
+      const peakExponent = (1 - decayFraction / Math.LN2) / decayFraction;
+      if (!(peakExponent > 0)) return null;
+      const peakMinutes = tteMinutes * Math.pow(2, peakExponent);
+      if (sdcDistanceAt(peakMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) < distanceMeters) {
+        return null;
+      }
+
+      let lo = tteMinutes;
+      let hi = Math.min(tteMinutes * 2, peakMinutes);
+      while (hi < peakMinutes &&
+             sdcDistanceAt(hi, cs, dPrimeMeters, tteMinutes, decayFraction) < distanceMeters) {
+        lo = hi;
+        hi = Math.min(hi * 2, peakMinutes);
+      }
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (sdcDistanceAt(mid, cs, dPrimeMeters, tteMinutes, decayFraction) < distanceMeters) lo = mid;
         else hi = mid;
       }
       return (lo + hi) / 2;
@@ -2335,6 +2421,12 @@
       document.getElementById('pred5k').textContent = racePlaceholder;
       document.getElementById('pred10k').textContent = racePlaceholder;
       document.getElementById('predHm').textContent = racePlaceholder;
+
+      //   The Riegel comparison lines are placeholders too, so a degraded
+      //   state never leaves a stale reference time beneath a reset estimate.
+      ['riegel5k', 'riegel10k', 'riegelHm'].forEach(id => {
+        document.getElementById(id).textContent = `Riegel: ${formatTime(0)}`;
+      });
     }
 
     //   Section 4's heading carries two things the plot itself does not decide:
@@ -2413,9 +2505,10 @@
       // the time trial to give the ideal performance and VDOT; the workout
       // weather then re-slows the ideal time for the session. Sections 2, 3
       // and 4 are all expressed in the workout weather, and that is
-      // deliberate: section 3's projections are Riegel on the ideal time
-      // multiplied by the workout factor, so they answer "what could I race
-      // in these conditions", matching the section 2 label in the UI.
+      // deliberate: buildTrainingModel absorbs the workout factor into CS,
+      // and section 3's estimates are read straight off that curve, so they
+      // answer "what could I race in these conditions", matching the
+      // section 2 label in the UI.
       const ttWbgt = calculateWBGT(ttTemp, ttDew, ttSolar);
       const ttHeatFactor = getHeatFactor(ttWbgt);
 
@@ -2433,7 +2526,7 @@
       const penaltyPct = ((woHeatFactor - 1.0) * 100).toFixed(1);
       document.getElementById('dispFactor').textContent = `+${penaltyPct}% slowdown`;
 
-      if (ttDistance <= 0 || idealTtSec <= 0 || riegelExponent <= 0) {
+      if (ttDistance <= 0 || idealTtSec <= 0) {
         resetOutputFields();
         resetSDC();
         saveState();
@@ -2463,14 +2556,27 @@
       document.getElementById(tempoElementId('pace', ANDANTE_TEMPO.tempo)).textContent =
         formatVelocityRange(model.andante.speedKmh * 1000 / 60, model.andante.longSpeedKmh * 1000 / 60, 1.0);
 
-      // 2. Calculate Race Time Projections using Weather-Adjusted Riegel's Formula
-      const time5kRiegel = riegelTime(ttDistance, idealTtSec, 5000, riegelExponent) * woHeatFactor;
-      const time10kRiegel = riegelTime(ttDistance, idealTtSec, 10000, riegelExponent) * woHeatFactor;
-      const timeHmRiegel = riegelTime(ttDistance, idealTtSec, 21097.5, riegelExponent) * woHeatFactor;
-
-      document.getElementById('pred5k').textContent = formatRaceLine(time5kRiegel, 5000);
-      document.getElementById('pred10k').textContent = formatRaceLine(time10kRiegel, 10000);
-      document.getElementById('predHm').textContent = formatRaceLine(timeHmRiegel, 21097.5);
+      // 2. Race Time Estimates: read off the SDC as the constant pace held
+      //    for the whole race (D = v(T)·T; sdcRaceTimeMinutes). CS already
+      //    carries the workout weather, so no further heat factor applies,
+      //    and a race the model cannot express degrades to the placeholder
+      //    rather than a clamped or bogus time. The muted line beneath each
+      //    estimate is the old Riegel prediction (ideal time × workout heat
+      //    factor, at the old default exponent), kept only to compare the
+      //    two models side by side.
+      const estimatePlaceholder = formatRaceLine(0, 5000);
+      const riegelReference = meters =>
+        riegelTime(ttDistance, idealTtSec, meters, riegelExponent) * woHeatFactor;
+      [[5000, 'pred5k', 'riegel5k'],
+       [10000, 'pred10k', 'riegel10k'],
+       [21097.5, 'predHm', 'riegelHm']].forEach(([meters, id, riegelId]) => {
+        const raceMinutes = sdcRaceTimeMinutes(
+          meters, model.cs, model.inputs.dPrime, model.inputs.tte, model.inputs.decay);
+        document.getElementById(id).textContent =
+          raceMinutes === null ? estimatePlaceholder : formatRaceLine(raceMinutes * 60, meters);
+        document.getElementById(riegelId).textContent =
+          `Riegel: ${formatTime(riegelReference(meters))}`;
+      });
 
       renderSDC(model, method);
 
