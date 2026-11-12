@@ -1142,7 +1142,6 @@
       sdc:         'oklch(0.62 0.22 27)',
       starFill:    'oklch(0.62 0.22 27)',
       starStroke:  'oklch(0.35 0.14 27)',
-      arrowStroke: 'oklch(0.55 0.10 85)',
       axis:        '#4a4a4a',
       axisLabel:   '#a0a0a0',
       hover:       '#8a8a8a'
@@ -1474,9 +1473,16 @@
     //   left edge, where the band it spans begins; reading the gradient exactly
     //   at the edge would land on the neighbouring band, because the anchors
     //   sit on a log axis and the golden band can be narrower than one sample
-    //   of the OKLCH ramp.
+    //   of the OKLCH ramp. The arrow's outline is that same fill colour with
+    //   its lightness halved.
     function sdcArrowTint(zoneRamp, arrowStartMinutes) {
       return sdcZoneColorAt(zoneRamp, arrowStartMinutes / SDC_ZONE.arrowTintLead);
+    }
+
+    //   The outline of a phase arrow: its own fill colour with the lightness
+    //   halved, so each arrow is outlined in a dimmed version of itself.
+    function sdcArrowOutline(arrowFill) {
+      return sdcScaleOklchLightness(arrowFill, 0.5);
     }
 
     //   The ramp's colour at a given duration. The gradient and the phase-arrow
@@ -1705,10 +1711,11 @@
                 `${arrowX.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
               ].join(' ');
 
+              const arrowFill = sdcArrowTint(zoneRamp, arrowStartMinutes);
               arrowGroup.appendChild(sdcSvgElement('polygon', {
                 points: arrowPoints,
-                fill: sdcArrowTint(zoneRamp, arrowStartMinutes),
-                stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
+                fill: arrowFill,
+                stroke: sdcColorToHex(sdcArrowOutline(arrowFill)),
                 'stroke-width': 1,
                 'stroke-linejoin': 'round'
               }));
@@ -1759,10 +1766,11 @@
               `${xLeft.toFixed(2)},${(yMid + halfShaft).toFixed(2)}`
             ].join(' ');
 
+            const arrow2Fill = sdcArrowTint(zoneRamp, arrow2RightDur);
             arrowGroup.appendChild(sdcSvgElement('polygon', {
               points: arrow2Points,
-              fill: sdcArrowTint(zoneRamp, arrow2RightDur),
-              stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
+              fill: arrow2Fill,
+              stroke: sdcColorToHex(sdcArrowOutline(arrow2Fill)),
               'stroke-width': 1,
               'stroke-linejoin': 'round'
             }));
