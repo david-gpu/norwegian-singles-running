@@ -130,6 +130,10 @@
       border-bottom: none;
     }
 
+    .metric-row.sdc-row-hidden {
+      display: none;
+    }
+
     .metric-label {
       font-size: 0.82rem;
     }
@@ -373,6 +377,10 @@
       cursor: pointer;
     }
 
+    .sdc-toggle-hidden {
+      display: none !important;
+    }
+
     /* Wide screens: full width; the settings card sits at the top left, over
        the first section, and sections 1, 2 and 3 share the row side by side.
        Each section heading and its card share one grid cell. */
@@ -434,6 +442,14 @@
         </select>
       </div>
     </div>
+
+    <div class="input-group no-margin">
+      <label for="trainingMethod">Training method</label>
+      <select id="trainingMethod" onchange="recalculate()">
+        <option value="bakkenCopeland" selected>Bakken &amp; Copeland</option>
+        <option value="cusickSola">Cusick &amp; Sola</option>
+      </select>
+    </div>
   </div>
 
   <div class="sections">
@@ -446,17 +462,17 @@
     <div class="grid-2">
       <div class="input-group">
         <label for="ttDistance">Distance (m)</label>
-        <input type="number" id="ttDistance" inputmode="numeric" value="5000" oninput="recalculate()" onchange="recalculate()">
+        <input type="number" id="ttDistance" inputmode="numeric" value="" oninput="recalculate()" onchange="recalculate()">
       </div>
 
       <div class="input-group">
         <label>Time (HH : MM : SS)</label>
         <div class="time-inputs">
-          <input type="number" id="ttHours" inputmode="numeric" placeholder="0" value="0" min="0" oninput="recalculate()" onchange="recalculate()">
+          <input type="number" id="ttHours" inputmode="numeric" placeholder="0" value="" min="0" oninput="recalculate()" onchange="recalculate()">
           <span>:</span>
-          <input type="number" id="ttMinutes" inputmode="numeric" placeholder="20" value="20" min="0" max="59" oninput="recalculate()" onchange="recalculate()">
+          <input type="number" id="ttMinutes" inputmode="numeric" placeholder="0" value="" min="0" max="59" oninput="recalculate()" onchange="recalculate()">
           <span>:</span>
-          <input type="number" id="ttSeconds" inputmode="numeric" placeholder="0" value="0" min="0" max="59" oninput="recalculate()" onchange="recalculate()">
+          <input type="number" id="ttSeconds" inputmode="numeric" placeholder="0" value="" min="0" max="59" oninput="recalculate()" onchange="recalculate()">
         </div>
       </div>
     </div>
@@ -464,11 +480,11 @@
     <div class="grid-3">
       <div class="input-group">
         <label for="ttTemp">Temperature (&deg;C)</label>
-        <input type="number" id="ttTemp" inputmode="numeric" step="1" value="14" oninput="recalculate()" onchange="roundInputToInt('ttTemp'); recalculate()">
+        <input type="number" id="ttTemp" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttTemp'); recalculate()">
       </div>
       <div class="input-group">
         <label for="ttDew">Dew Pt (&deg;C)</label>
-        <input type="number" id="ttDew" inputmode="numeric" step="1" value="8" oninput="recalculate()" onchange="roundInputToInt('ttDew'); recalculate()">
+        <input type="number" id="ttDew" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttDew'); recalculate()">
       </div>
       <div class="input-group">
         <label for="ttSolar">Sun Exposure</label>
@@ -508,18 +524,18 @@
     <div class="grid-3">
       <div class="input-group no-margin">
         <label for="woTemp">Temperature (&deg;C)</label>
-        <input type="number" id="woTemp" inputmode="numeric" step="1" value="25" oninput="recalculate()" onchange="roundInputToInt('woTemp'); recalculate()">
+        <input type="number" id="woTemp" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woTemp'); recalculate()">
       </div>
       <div class="input-group no-margin">
         <label for="woDew">Dew Point (&deg;C)</label>
-        <input type="number" id="woDew" inputmode="numeric" step="1" value="18" oninput="recalculate()" onchange="roundInputToInt('woDew'); recalculate()">
+        <input type="number" id="woDew" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woDew'); recalculate()">
       </div>
       <div class="input-group no-margin">
         <label for="woSolar">Sun Exposure</label>
         <select id="woSolar" onchange="recalculate()">
           <option value="Overcast">Overcast</option>
-          <option value="Partly Sunny">Partly Sunny</option>
-          <option value="Sunny" selected>Sunny</option>
+          <option value="Partly Sunny" selected>Partly Sunny</option>
+          <option value="Sunny">Sunny</option>
         </select>
       </div>
     </div>
@@ -531,36 +547,36 @@
       <div class="metric-value"><span id="dispWoWbgt">0</span> &deg;C WBGT<br/>(<span id="dispFactor">+0.0%</span>)</div>
     </div>
 
-    <div class="metric-row">
+    <div class="metric-row" id="rowPrestissimo">
       <div>
-        <div class="metric-label">45s / 15s Sub-Threshold</div>
-        <div class="metric-sublabel" id="sub45s15s">25-Minute Race Pace</div>
+        <div class="metric-label" id="labelPrestissimo"></div>
+        <div class="metric-sublabel" id="subPrestissimo"></div>
       </div>
-      <div class="metric-value" id="pace45s15s">--:-- /km</div>
+      <div class="metric-value" id="pacePrestissimo">--:-- /km</div>
     </div>
 
-    <div class="metric-row">
+    <div class="metric-row" id="rowPresto">
       <div>
-        <div class="metric-label">3min / 60s Sub-Threshold</div>
-        <div class="metric-sublabel" id="sub3min">60-Minute Race Pace</div>
+        <div class="metric-label" id="labelPresto"></div>
+        <div class="metric-sublabel" id="subPresto"></div>
       </div>
-      <div class="metric-value" id="pace3min">--:-- /km</div>
+      <div class="metric-value" id="pacePresto">--:-- /km</div>
     </div>
 
-    <div class="metric-row">
+    <div class="metric-row" id="rowVivace">
       <div>
-        <div class="metric-label">6min / 75s Sub-Threshold</div>
-        <div class="metric-sublabel" id="sub6min">90-Minute Race Pace</div>
+        <div class="metric-label" id="labelVivace"></div>
+        <div class="metric-sublabel" id="subVivace"></div>
       </div>
-      <div class="metric-value" id="pace6min">--:-- /km</div>
+      <div class="metric-value" id="paceVivace">--:-- /km</div>
     </div>
 
-    <div class="metric-row">
+    <div class="metric-row" id="rowAllegro">
       <div>
-        <div class="metric-label">10min / 2min Sub-Threshold</div>
-        <div class="metric-sublabel" id="sub10min">150-Minute Race Pace</div>
+        <div class="metric-label" id="labelAllegro"></div>
+        <div class="metric-sublabel" id="subAllegro"></div>
       </div>
-      <div class="metric-value" id="pace10min">--:-- /km</div>
+      <div class="metric-value" id="paceAllegro">--:-- /km</div>
     </div>
   </div>
   </div>
@@ -573,7 +589,7 @@
 
     <div class="input-group">
       <label for="riegelExponent">Riegel Exponent</label>
-      <input type="number" id="riegelExponent" inputmode="decimal" step="0.01" value="1.12" min="1.00" max="1.30" oninput="recalculate()" onchange="recalculate()">
+      <input type="number" id="riegelExponent" inputmode="decimal" step="0.01" value="" min="1.00" max="1.30" oninput="recalculate()" onchange="recalculate()">
     </div>
     <div class="help-text" style="margin-top: 0;">
       <strong>Exponent guidelines:</strong> Novices: ~1.15&ndash;1.20 | Club runners: ~1.10&ndash;1.15 | Elites &amp; Sub-elites: ~1.06&ndash;1.10
@@ -599,20 +615,20 @@
 
   <!-- ===================== SECTION 4: SPEED DURATION CURVE ===================== -->
   <section class="sdc-section">
-    <div class="section-heading">4 &middot; Speed Duration Curve <span class="sdc-weather-note">&middot; perfect weather</span></div>
+    <div class="section-heading">4 &middot; Speed Duration Curve <span class="sdc-weather-note">&middot; training weather <span class="sdc-weather-note" id="sdcMethodNote"></span></span></div>
     <div class="card sdc-card">
       <div class="sdc-controls">
         <div class="input-group no-margin">
           <label for="sdcDPrime">Anaerobic Capacity D&prime; (m)</label>
-          <input type="number" id="sdcDPrime" inputmode="numeric" step="1" value="150" oninput="recalculate()" onchange="roundInputToInt('sdcDPrime'); recalculate()">
+          <input type="number" id="sdcDPrime" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcDPrime'); recalculate()">
         </div>
         <div class="input-group no-margin">
           <label for="sdcTTE">Time to Exhaustion (min)</label>
-          <input type="number" id="sdcTTE" inputmode="numeric" step="1" value="35" oninput="recalculate()" onchange="roundInputToInt('sdcTTE'); recalculate()">
+          <input type="number" id="sdcTTE" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcTTE'); recalculate()">
         </div>
         <div class="input-group no-margin">
           <label for="sdcDecay">Decay at 2&times; TTE (%)</label>
-          <input type="number" id="sdcDecay" inputmode="decimal" step="0.1" min="1" max="99" value="20.0" oninput="recalculate()" onchange="formatInputToFixed('sdcDecay', 1); recalculate()">
+          <input type="number" id="sdcDecay" inputmode="decimal" step="0.1" min="1" max="99" value="" oninput="recalculate()" onchange="formatInputToFixed('sdcDecay', 1); recalculate()">
         </div>
       </div>
       <div class="sdc-legend">
@@ -620,9 +636,9 @@
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-training"></span>Waste of time</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-sdc"></span>Speed Duration Curve</span>
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-itt"></span>Time Trial</span>
-        <label class="sdc-key sdc-toggle" for="sdcShowWko5Phases">
-          <input type="checkbox" id="sdcShowWko5Phases">
-          View WKO5 extensive (1), and intensive (2) phases
+        <label class="sdc-key sdc-toggle" for="sdcShowCusickSolaPhases">
+          <input type="checkbox" id="sdcShowCusickSolaPhases">
+          View Cusick &amp; Sola extensive (1), and intensive (2) phases
         </label>
       </div>
     </div>
@@ -630,7 +646,50 @@
   </section>
 
   <script>
-    const STORAGE_KEY = 'running_calc_inputs_v12';
+    const STORAGE_KEY = 'running_calc_inputs_v13';
+
+    // =====================================================================
+    // DEFAULT INPUTS
+    // =====================================================================
+    //   Every input's default lives here once and is written into sections 1-4
+    //   on init, so the markup stays empty-valued and the JS fallbacks used by
+    //   recalculate() can never drift from what the page starts with. The
+    //   weather defaults are shared: the workout relies on exactly the same
+    //   numbers as the race day, so the factor shown in sections 2 and 3
+    //   starts at 1.0.
+    const WEATHER_DEFAULTS = { tempC: 12, dewC: 6, solar: 'Partly Sunny' };
+
+    const DEFAULT_INPUTS = {
+      ttDistance: 5000,
+      ttHours: 0,
+      ttMinutes: 25,
+      ttSeconds: 0,
+      ttTemp: WEATHER_DEFAULTS.tempC,
+      ttDew: WEATHER_DEFAULTS.dewC,
+      ttSolar: WEATHER_DEFAULTS.solar,
+      riegelExponent: 1.15,
+      woTemp: WEATHER_DEFAULTS.tempC,
+      woDew: WEATHER_DEFAULTS.dewC,
+      woSolar: WEATHER_DEFAULTS.solar,
+      sdcDPrime: 150,
+      sdcTTE: 30,
+      sdcDecay: 20
+    };
+
+    //   Writes every default into its input, formatting the non-integer ones
+    //   the way their change handlers would; the inputs themselves ship with
+    //   no value="" in the markup. Inputs outside DEFAULT_INPUTS (the method,
+    //   units and output style) are left to the markup.
+    function applyDefaultInputs() {
+      Object.keys(DEFAULT_INPUTS).forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const value = DEFAULT_INPUTS[id];
+        el.value = (id === 'riegelExponent') ? value.toFixed(2)
+          : (id === 'sdcDecay') ? value.toFixed(1)
+          : value;
+      });
+    }
 
     // =====================================================================
     // RIEGEL EXPONENT METHODOLOGY & SOURCE CITATION
@@ -643,7 +702,7 @@
     //   - Novices: ~1.15 to 1.20 (higher fatigue deceleration over longer durations)
     //   - Club runners: ~1.10 to 1.15
     //   - Elites and Sub-elites: ~1.06 to 1.10 (lower fatigue rate over duration)
-    // Default setting: 1.12
+    // Default setting: 1.15 (see DEFAULT_INPUTS)
 
     // =====================================================================
     // GLOBAL SETTINGS
@@ -654,34 +713,83 @@
     //   stays in meters and D' stays in meters regardless of units.
 
     // =====================================================================
-    // SECTION 2 METHODOLOGY: JACK DANIELS' VDOT SUB-THRESHOLD PACES
+    // SECTION 2 METHODOLOGY: TRAINING METHODS AND THEIR PACE TARGETS
     // =====================================================================
-    //   Training paces are derived from the runner's VDOT (as computed from
-    //   the flat/ideal, weather-adjusted ITT time via calculateVDOT), using
-    //   Daniels' %VO2max-vs-duration curve to find the velocity that elicits
-    //   the target %VO2max for each duration-pegged rep length, then solving
-    //   Daniels' VO2 velocity equation for that velocity. The race duration
-    //   pegged to each rep length comes from James Copeland's book Norwegian
-    //   Singles Method, with two exceptions:
-    //   * 45-second reps are not in Copeland's book at all. Copeland paces his
-    //     shortest reps as a 20-minute race; 25 minutes is used here instead,
-    //     a deliberate choice to keep the 45s reps easier than the 3min reps.
-    //   * Marius Bakken's durations are deliberately not modelled: his book and
-    //     his online calculator disagree by too much to pick a single value.
-    //   PACE_DURATIONS below is the single source of truth for these durations;
-    //   every other part of the app reads them from there.
+    //   Two training methods are modelled, each with its own section-2 paces
+    //   and its own section-4 circles, produced by one shared model
+    //   (buildTrainingModel) so the two sections can never disagree:
+    //
+    //   * Bakken & Copeland. Intensities are Daniels/VDOT race paces
+    //     (computed from the flat, weather-adjusted ITT time via
+    //     calculateVDOT), pegged to each rep length by its race duration
+    //     (25 / 60 / 90 / 150 minutes). Sources: Marius Bakken, "The
+    //     Norwegian Method Applied" (prestissimo: 20-30 reps of 45s/15s, i.e.
+    //     a 20-30 minute session, anchored here at 25 minutes) and James
+    //     Copeland, "Norwegian Singles Method" (rep length <-> race-pace
+    //     pegging). Copeland paces his shortest reps as a 20-minute race; 25
+    //     minutes is used here instead, a deliberate choice to keep the 45s
+    //     reps easier than the 3min reps. Marius Bakken's own durations are
+    //     deliberately not modelled: his book and his online calculator
+    //     disagree by too much to pick a single value. The authors do not
+    //     prescribe circle durations; those come from the shared circle logic.
+    //
+    //   * Cusick & Sola. Intensities are fixed fractions of critical speed
+    //     (0.95 / 0.91 / 0.87 x CS). Sources: Tim Cusick's talk
+    //     https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola's talk
+    //     https://www.youtube.com/watch?v=06WUp51q6IM.
+    //
+    //   Each method owns its tempos, sources and display label; they are
+    //   computed differently and are therefore not merged into one table.
+    //   TRAINING_METHODS is the single point of dispatch from the select.
 
-    const PACE_DURATIONS = {
-      r45s:   25,
-      r3min:  60,
-      r6min:  90,
-      r10min: 150
+    // Bakken & Copeland: intensities are Daniels/VDOT race paces pegged to each
+    // rep length (raceMinutes). Sources: Marius Bakken, "The Norwegian Method
+    // Applied" (prestissimo: 20-30 x 45s/15s reps -> 20-30 min session -> the
+    // 25-min circle anchor); James Copeland, "Norwegian Singles Method"
+    // (rep length <-> race-pace pegging). Durations come from the shared circle
+    // logic; the authors do not prescribe them.
+    const BAKKEN_COPELAND = {
+      label: 'Bakken & Copeland',
+      tempos: [
+        { tempo: 'prestissimo', raceMinutes: 25,  label: '45s / 15s Sub-Threshold' },
+        { tempo: 'presto',      raceMinutes: 60,  label: '3min / 60s Sub-Threshold' },
+        { tempo: 'vivace',      raceMinutes: 90,  label: '6min / 75s Sub-Threshold' },
+        { tempo: 'allegro',     raceMinutes: 150, label: '10min / 2min Sub-Threshold' }
+      ]
     };
+
+    // Cusick & Sola: intensities are fractions of CS. Sources: Tim Cusick,
+    // https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola,
+    // https://www.youtube.com/watch?v=06WUp51q6IM. All three tempos are
+    // extensive-phase work (the yellow "1" arrow span): presto, the fastest
+    // circle, is always anchored at TTE, and its position relative to the SDC
+    // sets the single duration ratio that places all three circles (see the
+    // TRAINING CIRCLES note in the section 4 methodology comment), so the phase
+    // is not tracked per row. Row labels are tempo-name placeholders for now.
+    const CUSICK_SOLA = {
+      label: 'Cusick & Sola',
+      phaseArrows: true,
+      tempos: [
+        { tempo: 'presto',  speedFactor: 0.95 },
+        { tempo: 'vivace',  speedFactor: 0.91 },
+        { tempo: 'allegro', speedFactor: 0.87 }
+      ]
+    };
+
+    const TRAINING_METHODS = { bakkenCopeland: BAKKEN_COPELAND, cusickSola: CUSICK_SOLA };
+    const DEFAULT_TRAINING_METHOD = 'bakkenCopeland';
+
+    //   Section-2 elements are named after their tempo (rowPrestissimo,
+    //   labelPresto, paceVivace, ...), so every lookup derives from the tempo
+    //   alone: tempoElementId('pace', 'prestissimo') -> 'pacePrestissimo'.
+    function tempoElementId(kind, tempo) {
+      return kind + tempo.charAt(0).toUpperCase() + tempo.slice(1);
+    }
 
     const inputIds = [
       'ttDistance', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTemp', 'ttDew', 'ttSolar',
       'riegelExponent', 'woTemp', 'woDew', 'woSolar', 'units', 'outputStyle',
-      'sdcDPrime', 'sdcTTE', 'sdcDecay', 'sdcShowWko5Phases'
+      'trainingMethod', 'sdcDPrime', 'sdcTTE', 'sdcDecay', 'sdcShowCusickSolaPhases'
     ];
 
     function getNum(id, defaultVal = 0) {
@@ -908,18 +1016,18 @@
     // =====================================================================
     // SECTION 4 METHODOLOGY: SPEED DURATION CURVE (critical speed model)
     // =====================================================================
-    //   PERFECT-WEATHER ASSUMPTION: everything in this section is computed for
-    //   ideal, weather-free conditions. The ITT is fed in as its already
-    //   weather-adjusted ideal duration (idealTtSec from section 1), the TTE
-    //   and decay inputs describe the athlete rather than any race day,
-    //   and no weather (WBGT) or workout heat factor is ever applied here: the
-    //   workout-environment heat factor used in sections 2 and 3 deliberately
-    //   does NOT reach this section. The SDC and the phase circles therefore
-    //   describe what the runner could do in perfect weather; there is no
-    //   separate hot-weather SDC.
+    //   TRAINING-WEATHER VIEW: this section plots section 2's workout weather,
+    //   not perfect weather. The ITT star is section 1's result translated by
+    //   the workout heat factor (woIdealSec = idealTtSec * woHeatFactor), and
+    //   CS is re-solved through that translated point, so the star always lies
+    //   on the curve and the weather is absorbed into CS. D', TTE and the
+    //   decay describe the athlete rather than any day and are never
+    //   heat-adjusted. Every training circle speed is weather-adjusted in both
+    //   sections (buildTrainingModel applies it once), so sections 2 and 4 can
+    //   never disagree and no layer here divides by a heat factor again.
     //
-    //   Plots the SDC against duration on a log axis, in the spirit of WKO5
-    //   v2's Power Duration Curve. The model is evaluated in km/h; only the
+    //   Plots the SDC against duration on a log axis, modelled on a power
+    //   duration curve. The model is evaluated in km/h; only the
     //   presentation follows the global settings: speed style labels the y
     //   axis in km/h or mph, pace style keeps the same axis positions but
     //   labels them with round paces (fastest at the top), and the tooltip
@@ -947,7 +1055,7 @@
     //   is the weather-adjusted ITT duration. Because A(T) is linear in CS,
     //   the solve is closed form: CS = (V0 - An(T0)) / (Ae(T0) / CS).
     //
-    //   D' defaults to 150 m, TTE to 35 min (JSAMS 2022; see
+    //   D' defaults to 150 m, TTE to 30 min (JSAMS 2022; see
     //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext) and the
     //   decay at 2x TTE to 20.0%, a value typical of recreational runners
     //   (one decimal place is supported, e.g. 17.5%).
@@ -968,23 +1076,26 @@
     //       held just below the curve's speed at TTE, so the colours keep a
     //       constant band hugging the curve at every duration and the grey
     //       reads as the floor of the chart;
-    //     - the WKO5 arrows name the modelled phases over the volume bands,
-    //       tinted to the band they start on, and sit beneath the training
-    //       circles so the circles stay readable over them;
+    //     - the Cusick & Sola arrows name the modelled phases over the volume
+    //       bands, tinted to the band they start on, and sit beneath the
+    //       training circles so the circles stay readable over them;
     //     - the bright red curve is the athlete's own limit, the one line the
     //       bands and the gray area are anchored to;
-    //     - the ITT star is the single measured data point, drawn last so it
-    //       can never be hidden behind the model that was fitted to it.
+    //     - the ITT star is the single measured data point, drawn straight
+    //       after the curve it was fitted to; because it is inside the plot
+    //       group it is clipped to the plot area, like the curve itself;
     //   The palette lives once in SDC_PALETTE; every layer reads its colours
     //   from there.
     //
-    //   OPTIONAL WKO5 ARROWS: the two yellow numbered arrows are drawn only
-    //   when the "View WKO5 extensive (1), and intensive (2) phases" toggle is
-    //   checked; it is off by default.
+    //   OPTIONAL CUSICK & SOLA ARROWS: the two yellow numbered arrows describe
+    //   the Cusick & Sola phase model and exist only for that training method.
+    //   They are drawn only when the "View Cusick & Sola extensive (1), and
+    //   intensive (2) phases" toggle is checked (the toggle itself is hidden
+    //   under Bakken & Copeland); it is off by default.
     //
     //   The yellow "1" arrow: a right-pointing arrow spanning the first phase
-    //   of the WKO5 model. Its geometry is fully specified and independent of
-    //   the decay value:
+    //   of the Cusick & Sola model. Its geometry is fully specified and
+    //   independent of the decay value:
     //     - x runs from TTE (shaft's left edge) to 2 * TTE (tip), clamped to
     //       the plotted 3-180 min domain.
     //     - y is anchored on SDC(TTE), the curve speed at TTE, which is always
@@ -1002,18 +1113,24 @@
     //   95% of FTP and its top at 105% of FTP (FTP being the aerobic plateau
     //   speed CS, not the SDC at any duration), and its tip reaches 1.5 * TTE.
     //
-    //   TRAINING CIRCLES: the three SDC_TRAINING_SPEED_AND_DURATION circles sit
-    //   at their target speeds (speedFactor * CS) and at a duration that is a
-    //   fixed fraction of the SDC's duration at that same speed, so each is at
-    //   a shorter duration than the curve at its own speed. The fraction is
-    //   anchored on presto, which sits at TTE: ratio = SDC_duration_at(presto
-    //   speed) / TTE, which is always greater than 1. Every circle then takes
-    //   SDC_duration_at(its speed) / ratio.
+    //   TRAINING CIRCLES: buildTrainingModel places each method's circles at
+    //   its target speeds, weather-adjusted (see above), and at a duration
+    //   that is a fixed fraction of the SDC's duration at that same speed, so
+    //   each is at a shorter duration than the curve at its own speed. The
+    //   fraction is anchored on presto, which sits at TTE: ratio =
+    //   SDC_duration_at(presto speed) / TTE, which is always greater than 1.
+    //   Every other circle takes SDC_duration_at(its speed) / ratio.
+    //   * Bakken & Copeland has four circles: prestissimo (the 25-minute race
+    //     pace) at a fixed 25 min x position, excluded from the anchor, and
+    //     presto / vivace / allegro placed by the ratio. prestissimo may sit
+    //     above the curve or clamp at the 25 km/h top; it is drawn anyway.
+    //   * Cusick & Sola has three circles (0.95 / 0.91 / 0.87 x CS), so presto
+    //     is both the fastest and the anchor.
     //   Circles outside the 3-180 min domain are clipped like the curve.
 
     //   The only place chart colours are declared. OKLCH anchors keep the
     //   volume ramp perceptually even (equal steps look like equal steps) and
-    //   keep the high-volume band the same hue as the WKO5 arrows.
+    //   keep the high-volume band the same hue as the Cusick & Sola arrows.
     const SDC_PALETTE = {
       danger:      'oklch(0.45 0.16 25)',
       caution:     'oklch(0.58 0.15 42)',
@@ -1040,12 +1157,9 @@
       warmOrangeLead: 5,
       greenYellowFactor: 1.2,
       safeFactor: 2,
-      trainingTopFraction: 0.85
+      trainingTopFraction: 0.85,
+      arrowTintLead: 1.05
     };
-
-    //   The circles are drawn as outlines of the golden zone, dimmed so they
-    //   annotate the band without competing with the curve.
-    SDC_ZONE.circleOutline = sdcScaleOklchLightness(SDC_PALETTE.golden, 0.5);
 
     //   The circles are drawn as outlines of the golden zone, dimmed so they
     //   annotate the band without competing with the curve.
@@ -1055,6 +1169,7 @@
       minMinutes: 3,
       maxMinutes: 180,
       maxSpeed: 25,
+      prestissimoMinutes: 25,
       arrowLowFraction: 0.85,
       arrowHighFraction: 0.94,
       arrowStartMinutes: 1,
@@ -1078,21 +1193,11 @@
       paceTickMinGapPx: 18
     };
 
-    const SDC_DEFAULTS = { dPrime: 150, tte: 35, decay: 20 };
-
-    //   Training intensities and their time-in-zone (TiZ) and speed targets
-    //   for a Norwegian-style base training plan, comparable to WKO5's Phase 1
-    //   "Extensive Aerobic" (the yellow "1" arrow span, not the "2" intensive
-    //   span): speedFactor is the speed as a fraction of CS.
-    //   The TiZ is not declared per phase: presto, the fastest circle, is
-    //   always anchored at TTE, and its position relative to the SDC sets the
-    //   single duration ratio that places all three circles (see the TRAINING
-    //   CIRCLES note in the section 4 methodology comment).
-    const SDC_TRAINING_SPEED_AND_DURATION = [
-      { name: 'presto',  speedFactor: 0.95 },
-      { name: 'vivace',  speedFactor: 0.91 },
-      { name: 'allegro', speedFactor: 0.87 }
-    ];
+    const SDC_DEFAULTS = {
+      dPrime: DEFAULT_INPUTS.sdcDPrime,
+      tte: DEFAULT_INPUTS.sdcTTE,
+      decay: DEFAULT_INPUTS.sdcDecay
+    };
 
     function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
       if (tMinutes <= tteMinutes) return 1;
@@ -1234,23 +1339,70 @@
       return color;
     }
 
-    //   Duration and speed of every training circle, in SDC_TRAINING_SPEED_AND_DURATION
-    //   order. The volume ramp and the gray slab both read these durations, so
-    //   the bands and the markers can never drift apart.
-    function sdcTrainingCircleDurations(cs, inputs) {
-      const speeds = SDC_TRAINING_SPEED_AND_DURATION.map(phase =>
-        Math.min(cs * phase.speedFactor, SDC.maxSpeed));
+    //   The one model behind sections 2 and 4. Section 4 plots section 2's
+    //   workout weather, so every circle speed is already weather-adjusted and
+    //   no consumer applies another heat factor:
+    //     - Bakken & Copeland speeds are VDOT race paces divided by
+    //       woHeatFactor;
+    //     - Cusick & Sola speeds are speedFactor x CS, with CS solved through
+    //       the ITT translated into workout weather.
+    //   D', TTE and the decay are athlete parameters and are never
+    //   heat-adjusted. The inputs are section 4's D'/TTE/decay; the layout
+    //   (circles, phase arrows) follows the selected training method.
+    function buildTrainingModel({ idealTtSec, ttDistance, idealVdot, woHeatFactor, method }) {
+      const inputs = sdcInputs();
+      const woIdealSec = (idealTtSec > 0 && woHeatFactor > 0) ? idealTtSec * woHeatFactor : 0;
+      const tMinutes = woIdealSec > 0 ? woIdealSec / 60 : 0;
+      const ttSpeedKmh = woIdealSec > 0 ? (ttDistance / 1000) / (woIdealSec / 3600) : 0;
+
+      const model = {
+        ok: false, message: '', inputs, cs: 0, tMinutes, ttSpeedKmh, circles: []
+      };
+
+      if (!(idealTtSec > 0) || !(ttDistance > 0) || !(tMinutes > 0) || !(ttSpeedKmh > 0) ||
+          !(inputs.tte > 0) || inputs.tte >= SDC.maxMinutes) {
+        model.message = 'Enter a valid time trial, and a TTE under 180 minutes.';
+        return model;
+      }
+
+      const csValue = solveCriticalSpeed(tMinutes, ttSpeedKmh, inputs.dPrime, inputs.tte, inputs.decay);
+      if (!(csValue > 0)) {
+        model.message = 'The time trial is too short for this D\u2032; the curve cannot be fitted.';
+        return model;
+      }
+      model.cs = csValue;
+
       const curveDurationOf = speed =>
-        sdcDurationAtSpeed(speed, cs, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
+        sdcDurationAtSpeed(speed, csValue, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
+
+      //   Speeds come from each row's own datum on its own method (raceMinutes
+      //   here, speedFactor there); the two computations stay explicit and
+      //   separate, and both results are the weather-adjusted speed so sections
+      //   2 and 4 report the same number.
+      const rowSpeed = row => (row.raceMinutes !== undefined)
+        ? vdotVelocityForDuration(idealVdot, row.raceMinutes) * (60 / 1000) / woHeatFactor
+        : Math.min(csValue * row.speedFactor, SDC.maxSpeed);
+      const speeds = method.tempos.map(rowSpeed);
+
+      //   Durations are a fixed fraction of the curve's duration at the
+      //   circle's own speed, the fraction anchored on presto sitting at TTE.
+      //   Bakken & Copeland's prestissimo has its own fixed 25-minute session
+      //   length (20-30 x 45s/15s), so it is excluded from the anchor.
+      const anchorIndex = Math.max(0, method.tempos.findIndex(row => row.tempo === 'presto'));
       const ratio = Math.max(
         SDC.trainingCircleMinRatio,
-        curveDurationOf(speeds[0]) / inputs.tte);
+        curveDurationOf(speeds[anchorIndex]) / inputs.tte);
 
-      return SDC_TRAINING_SPEED_AND_DURATION.map((phase, i) => ({
-        ...phase,
-        speed: speeds[i],
-        duration: curveDurationOf(speeds[i]) / ratio
+      model.circles = method.tempos.map((row, i) => ({
+        tempo: row.tempo,
+        speedKmh: speeds[i],
+        durationMin: row.tempo === 'prestissimo'
+          ? SDC.prestissimoMinutes
+          : curveDurationOf(speeds[i]) / ratio
       }));
+
+      model.ok = true;
+      return model;
     }
 
     function solveCriticalSpeed(ttMinutes, ttSpeed, dPrimeMeters, tteMinutes, decayFraction) {
@@ -1271,18 +1423,16 @@
       };
     }
 
-    //   Builds the volume ramp from the athlete's own landmarks: training is
-    //   rare up to exhaustion, peaks through the training circles (Bakken's
-    //   golden zone) and tapers off long after them. Anchors are clamped to
-    //   the plotted domain and resolved on the log axis, so the ramp never
-    //   inverts, and the anchors are then resampled in OKLCH so each stop is
-    //   evenly spaced in perception between the declared colours.
-    function sdcZoneRamp(inputs, circleDurations) {
+    //   The anchor durations of the volume ramp, in minutes: training is rare
+    //   up to exhaustion, peaks through the training circles (Bakken's golden
+    //   zone) and tapers off long after them. The gradient and the phase-arrow
+    //   tints both resolve their colours from these same anchors, so an arrow
+    //   and the band it names can never disagree at any weather or ratio.
+    function sdcZoneAnchors(inputs, circleDurations) {
       const { tte } = inputs;
-      const presto = circleDurations[0].duration;
-      const allegro = circleDurations[circleDurations.length - 1].duration;
-
-      const anchors = [
+      const presto = circleDurations[0].durationMin;
+      const allegro = circleDurations[circleDurations.length - 1].durationMin;
+      return [
         { t: SDC.minMinutes, color: SDC_PALETTE.danger },
         { t: tte - SDC_ZONE.cautionLead, color: SDC_PALETTE.caution },
         { t: presto - SDC_ZONE.warmOrangeLead, color: SDC_PALETTE.warmOrange },
@@ -1291,7 +1441,15 @@
         { t: allegro * SDC_ZONE.greenYellowFactor, color: SDC_PALETTE.greenYellow },
         { t: allegro * SDC_ZONE.safeFactor, color: SDC_PALETTE.safe },
         { t: SDC.maxMinutes, color: SDC_PALETTE.safe }
-      ]
+      ];
+    }
+
+    //   Builds the volume ramp from those anchors. Anchors are clamped to the
+    //   plotted domain and resolved on the log axis, so the ramp never
+    //   inverts, and the anchors are then resampled in OKLCH so each stop is
+    //   evenly spaced in perception between the declared colours.
+    function sdcZoneRamp(inputs, circleDurations) {
+      const anchors = sdcZoneAnchors(inputs, circleDurations)
         .map(anchor => ({
           offset: Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, anchor.t))))),
           color: anchor.color
@@ -1311,8 +1469,18 @@
       return ramp;
     }
 
-    //   The ramp's colour at a given duration. The gradient and the WKO5
-    //   arrow colours both sample this, so an arrow always matches the volume
+    //   The tint of a phase arrow, from the volume band its span names. An
+    //   arrow is tinted with the colour the gradient shows just left of its
+    //   left edge, where the band it spans begins; reading the gradient exactly
+    //   at the edge would land on the neighbouring band, because the anchors
+    //   sit on a log axis and the golden band can be narrower than one sample
+    //   of the OKLCH ramp.
+    function sdcArrowTint(zoneRamp, arrowStartMinutes) {
+      return sdcZoneColorAt(zoneRamp, arrowStartMinutes / SDC_ZONE.arrowTintLead);
+    }
+
+    //   The ramp's colour at a given duration. The gradient and the phase-arrow
+    //   tints both sample this one ramp, so an arrow always matches the volume
     //   band where it starts.
     function sdcZoneColorAt(ramp, minutes) {
       const offset = Math.min(1, Math.max(0, sdcX(Math.min(SDC.maxMinutes, Math.max(SDC.minMinutes, minutes)))));
@@ -1359,25 +1527,24 @@
       return el;
     }
 
-    function renderSDC(ttSeconds, ttMeters) {
+    //   Draws the prebuilt training model: the curve and the ITT star are in
+    //   training-weather units, and every circle speed is already
+    //   weather-adjusted, so nothing here re-solves CS or re-derives weather.
+    function renderSDC(model, method) {
       const plot = document.getElementById('sdcPlot');
       if (!plot) return;
       plot.innerHTML = '';
 
-      const inputs = sdcInputs();
-      const ttMinutes = ttSeconds / 60;
-      const ttSpeed = (ttMeters / 1000) / (ttSeconds / 3600);
-
-      if (!(ttMinutes > 0) || !(ttSpeed > 0) || !(inputs.tte > 0) || inputs.tte >= SDC.maxMinutes) {
-        plot.innerHTML = '<div class="sdc-empty">Enter a valid time trial, and a TTE under 180 minutes.</div>';
+      if (!model.ok) {
+        plot.innerHTML = `<div class="sdc-empty">${model.message}</div>`;
         return;
       }
 
-      const cs = solveCriticalSpeed(ttMinutes, ttSpeed, inputs.dPrime, inputs.tte, inputs.decay);
-      if (!(cs > 0)) {
-        plot.innerHTML = '<div class="sdc-empty">The time trial is too short for this D&prime;; the curve cannot be fitted.</div>';
-        return;
-      }
+      const inputs = model.inputs;
+      const cs = model.cs;
+      const ttMinutes = model.tMinutes;
+      const ttSpeed = model.ttSpeedKmh;
+      const circleDurations = model.circles;
 
       const viewW = 1000;
       const viewH = 420;
@@ -1432,10 +1599,6 @@
       for (let i = 0; i <= steps; i++) {
         samples.push(Math.pow(10, lo + (hi - lo) * (i / steps)));
       }
-
-      // The volume ramp and the training-gray slab are anchored on the training
-      // circles, which are placed by the same duration ratio as the markers.
-      const circleDurations = sdcTrainingCircleDurations(cs, inputs);
 
       const bandPath = (lowerFn, upperFn) => {
         let d = '';
@@ -1495,24 +1658,24 @@
       const arrowGroup = sdcSvgElement('g', {});
       plotGroup.appendChild(arrowGroup);
 
-      const circleGroup = sdcSvgElement('g', {});
-      plotGroup.appendChild(circleGroup);
-
-      const showWko5Phases = !!document.getElementById('sdcShowWko5Phases')?.checked;
+      const showPhases = !!method.phaseArrows &&
+        !!document.getElementById('sdcShowCusickSolaPhases')?.checked;
       const arrowLabels = [];
 
-      // The numbered arrows mark phases 1 and 2 of the WKO5 seminars provided
-      // by Tim Cusick (https://www.youtube.com/watch?v=t9cMtn3pe8A) and Javier
-      // Sola (https://www.youtube.com/watch?v=06WUp51q6IM). They are optional:
-      // the "View WKO5 extensive (1), and intensive (2) phases" toggle keeps
-      // them hidden by default.
+      // The numbered arrows mark phases 1 and 2 of the industry power-duration
+      // curve model, as described in the talks by Tim Cusick
+      // (https://www.youtube.com/watch?v=t9cMtn3pe8A) and Javier Sola
+      // (https://www.youtube.com/watch?v=06WUp51q6IM). They are optional and
+      // exist only for the Cusick & Sola method: the toggle is hidden for
+      // Bakken & Copeland, and when shown it keeps the arrows hidden by
+      // default.
       //
       // Arrow 1 is placed purely from TTE (x) and SDC(TTE) (y); see the
       // section 4 methodology comment above. It never searches for where the
       // curve crosses its y-anchors: the curve carries on towards zero past the
       // 180 min plot cutoff, so such a crossing may fall outside 3-180 min even
       // though the arrow itself is perfectly defined.
-      if (showWko5Phases) {
+      if (showPhases) {
         const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.decay);
         const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
         const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
@@ -1544,7 +1707,7 @@
 
               arrowGroup.appendChild(sdcSvgElement('polygon', {
                 points: arrowPoints,
-                fill: sdcZoneColorAt(zoneRamp, Math.min(SDC.maxMinutes, arrowStartMinutes)),
+                fill: sdcArrowTint(zoneRamp, arrowStartMinutes),
                 stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
                 'stroke-width': 1,
                 'stroke-linejoin': 'round'
@@ -1598,7 +1761,7 @@
 
             arrowGroup.appendChild(sdcSvgElement('polygon', {
               points: arrow2Points,
-              fill: sdcZoneColorAt(zoneRamp, arrow2RightDur),
+              fill: sdcArrowTint(zoneRamp, arrow2RightDur),
               stroke: sdcColorToHex(SDC_PALETTE.arrowStroke),
               'stroke-width': 1,
               'stroke-linejoin': 'round'
@@ -1620,36 +1783,10 @@
         }
       }
 
-      const circleRadius = SDC.trainingCircleRadius;
-      const phaseSpeeds = circleDurations.map(d => d.speed);
-
-      const circleEls = circleDurations.map((phase, i) => {
-        const circle = sdcSvgElement('circle', {
-          cx: xScale(phase.duration).toFixed(2),
-          cy: yScale(phaseSpeeds[i]).toFixed(2),
-          r: circleRadius,
-          fill: 'none',
-          stroke: sdcColorToHex(SDC_ZONE.circleOutline),
-          'stroke-width': 1.5,
-          class: 'sdc-circle'
-        });
-        circleGroup.appendChild(circle);
-        return circle;
-      });
-
-      let starPoints = null;
-      if (ttMinutes >= SDC.minMinutes && ttMinutes <= SDC.maxMinutes && ttSpeed <= SDC.maxSpeed) {
-        const cx = xScale(ttMinutes);
-        const cy = yScale(ttSpeed);
-        const star = [];
-        for (let i = 0; i < 10; i++) {
-          const radius = i % 2 === 0 ? 9 : 3.8;
-          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
-          star.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
-        }
-        starPoints = star.join(' ');
-      }
-
+      //   Layer order inside the plot: bands, phase arrows, the SDC curve, the
+      //   ITT star, then the training circles. Every node is appended to the
+      //   plot group in that order, so the star paints over the curve it was
+      //   fitted to and under the circles.
       let sdcLine = '';
       samples.forEach((t, i) => {
         const value = sdcSpeedAt(t, cs, inputs.dPrime, inputs.tte, inputs.decay);
@@ -1662,6 +1799,41 @@
         'stroke-width': 2,
         'stroke-dasharray': '10 4'
       }));
+
+      if (ttMinutes >= SDC.minMinutes && ttMinutes <= SDC.maxMinutes && ttSpeed <= SDC.maxSpeed) {
+        const cx = xScale(ttMinutes);
+        const cy = yScale(ttSpeed);
+        const star = [];
+        for (let i = 0; i < 10; i++) {
+          const radius = i % 2 === 0 ? 9 : 3.8;
+          const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+          star.push(`${(cx + radius * Math.cos(angle)).toFixed(2)},${(cy + radius * Math.sin(angle)).toFixed(2)}`);
+        }
+        plotGroup.appendChild(sdcSvgElement('polygon', {
+          points: star.join(' '),
+          fill: sdcColorToHex(SDC_PALETTE.starFill),
+          stroke: sdcColorToHex(SDC_PALETTE.starStroke),
+          'stroke-width': 1.5
+        }));
+      }
+
+      const circleGroup = sdcSvgElement('g', {});
+      const circleRadius = SDC.trainingCircleRadius;
+
+      const circleEls = circleDurations.map(circle => {
+        const el = sdcSvgElement('circle', {
+          cx: xScale(circle.durationMin).toFixed(2),
+          cy: yScale(circle.speedKmh).toFixed(2),
+          r: circleRadius,
+          fill: 'none',
+          stroke: sdcColorToHex(SDC_ZONE.circleOutline),
+          'stroke-width': 1.5,
+          class: 'sdc-circle'
+        });
+        circleGroup.appendChild(el);
+        return el;
+      });
+      plotGroup.appendChild(circleGroup);
 
       svg.appendChild(plotGroup);
 
@@ -1728,15 +1900,6 @@
       labels.appendChild(yTitle);
 
       svg.appendChild(labels);
-
-      if (starPoints) {
-        svg.appendChild(sdcSvgElement('polygon', {
-          points: starPoints,
-          fill: sdcColorToHex(SDC_PALETTE.starFill),
-          stroke: sdcColorToHex(SDC_PALETTE.starStroke),
-          'stroke-width': 1.5
-        }));
-      }
 
       const hoverLine = sdcSvgElement('line', {
         x1: plotLeft, x2: plotLeft, y1: plotTop, y2: plotBottom,
@@ -1819,31 +1982,39 @@
 
       //   Each training circle reports the curve at its own duration, in the
       //   selected style and unit. The tooltip is anchored on the circle.
-      circleEls.forEach((circle, i) => {
-        const phase = circleDurations[i];
+      circleEls.forEach((circleEl, i) => {
+        const circle = circleDurations[i];
         const show = () => {
-          const circleX = xScale(phase.duration);
+          const circleX = xScale(circle.durationMin);
           hoverLine.setAttribute('x1', circleX.toFixed(2));
           hoverLine.setAttribute('x2', circleX.toFixed(2));
           hoverLine.setAttribute('visibility', 'visible');
 
-          const aerobic = cs * sdcAerobicFactor(phase.duration, inputs.tte, inputs.decay);
-          const anaerobic = sdcAnaerobic(phase.duration, inputs.dPrime);
-          showTip(phase.duration, phase.speed, aerobic + anaerobic);
+          const aerobic = cs * sdcAerobicFactor(circle.durationMin, inputs.tte, inputs.decay);
+          const anaerobic = sdcAnaerobic(circle.durationMin, inputs.dPrime);
+          showTip(circle.durationMin, circle.speedKmh, aerobic + anaerobic);
 
           const plotRect = plot.getBoundingClientRect();
           const cx = (circleX / viewW) * plotRect.width;
-          const cy = (yScale(phase.speed) / viewH) * plotRect.height;
+          const cy = (yScale(circle.speedKmh) / viewH) * plotRect.height;
           placeTip(cx, cy);
         };
-        circle.addEventListener('pointerenter', show);
-        circle.addEventListener('pointerdown', show);
-        circle.addEventListener('pointerleave', () => {
+        circleEl.addEventListener('pointerenter', show);
+        circleEl.addEventListener('pointerdown', show);
+        circleEl.addEventListener('pointerleave', () => {
           hoverLine.setAttribute('visibility', 'hidden');
           tooltip.style.visibility = 'hidden';
         });
       });
 
+      bindSdcPlotHover({ overlay, update, hoverLine, tooltip });
+    }
+
+    //   The plot's hover overlay and its pointer listeners. They are bound
+    //   after every render because every render replaces the overlay and the
+    //   tooltip with fresh nodes; listeners on the old nodes would silently do
+    //   nothing and the plot would lose its crosshair and tooltips.
+    function bindSdcPlotHover({ overlay, update, hoverLine, tooltip }) {
       overlay.addEventListener('pointermove', update);
       overlay.addEventListener('pointerdown', update);
       overlay.addEventListener('pointerleave', () => {
@@ -1864,35 +2035,75 @@
         : `--:-- /${unitLabel(units)}`;
       const racePlaceholder = formatRaceLine(0, 5000);
 
-      document.getElementById('pace45s15s').textContent = pacePlaceholder;
-      document.getElementById('pace3min').textContent = pacePlaceholder;
-      document.getElementById('pace6min').textContent = pacePlaceholder;
-      document.getElementById('pace10min').textContent = pacePlaceholder;
+      //   Every method's paced tempos get the placeholder; hidden rows are
+      //   cleared too, so a method switch never resurfaces a stale value.
+      ['prestissimo', 'presto', 'vivace', 'allegro'].forEach(tempo => {
+        document.getElementById(tempoElementId('pace', tempo)).textContent = pacePlaceholder;
+      });
 
       document.getElementById('pred5k').textContent = racePlaceholder;
       document.getElementById('pred10k').textContent = racePlaceholder;
       document.getElementById('predHm').textContent = racePlaceholder;
     }
 
+    //   Section 4's heading carries two things the plot itself does not decide:
+    //   the method label and whether the phase-arrow toggle exists. Both are
+    //   written on every pass, before any validity guard, so switching methods
+    //   never leaves a stale label, a stale heading or an orphaned toggle.
+    function renderSDCMethodNote(method) {
+      const methodNote = document.getElementById('sdcMethodNote');
+      if (methodNote) methodNote.textContent = method.label;
+
+      const phasesToggle = document.querySelector('.sdc-toggle');
+      if (phasesToggle) phasesToggle.classList.toggle('sdc-toggle-hidden', !method.phaseArrows);
+    }
+
     function recalculate() {
-      const ttDistance = getNum('ttDistance', 5000);
-      const ttHours = getNum('ttHours', 0);
-      const ttMinutes = getNum('ttMinutes', 0);
-      const ttSeconds = getNum('ttSeconds', 0);
-      const ttTemp = getNum('ttTemp', 14);
-      const ttDew = getNum('ttDew', 8);
+      const ttDistance = getNum('ttDistance', DEFAULT_INPUTS.ttDistance);
+      const ttHours = getNum('ttHours', DEFAULT_INPUTS.ttHours);
+      const ttMinutes = getNum('ttMinutes', DEFAULT_INPUTS.ttMinutes);
+      const ttSeconds = getNum('ttSeconds', DEFAULT_INPUTS.ttSeconds);
+      const ttTemp = getNum('ttTemp', DEFAULT_INPUTS.ttTemp);
+      const ttDew = getNum('ttDew', DEFAULT_INPUTS.ttDew);
       const ttSolar = document.getElementById('ttSolar').value;
-      const riegelExponent = getNum('riegelExponent', 1.12);
+      const riegelExponent = getNum('riegelExponent', DEFAULT_INPUTS.riegelExponent);
 
-      const durationLabel = key => `${PACE_DURATIONS[key]}-Minute Race Pace`;
+      const methodEl = document.getElementById('trainingMethod');
+      const methodKey = (methodEl && TRAINING_METHODS[methodEl.value])
+        ? methodEl.value
+        : DEFAULT_TRAINING_METHOD;
+      const method = TRAINING_METHODS[methodKey];
 
-      document.getElementById('sub45s15s').textContent = durationLabel('r45s');
-      document.getElementById('sub3min').textContent = durationLabel('r3min');
-      document.getElementById('sub6min').textContent = durationLabel('r6min');
-      document.getElementById('sub10min').textContent = durationLabel('r10min');
+      // The method-driven chrome is written before any validity guard so it
+      // survives invalid states. This is the only writer of the section-2
+      // labels and sublabels (the HTML holds them empty), and it rewrites
+      // hidden rows too, so a method switch can never show stale text.
+      ['prestissimo', 'presto', 'vivace', 'allegro'].forEach(tempo => {
+        const row = method.tempos.find(candidate => candidate.tempo === tempo);
+        const rowEl = document.getElementById(tempoElementId('row', tempo));
+        const labelEl = document.getElementById(tempoElementId('label', tempo));
+        const subEl = document.getElementById(tempoElementId('sub', tempo));
+        if (rowEl) rowEl.classList.toggle('sdc-row-hidden', !row);
 
-      const woTemp = getNum('woTemp', 25);
-      const woDew = getNum('woDew', 18);
+        const label = !row
+          ? ''
+          : row.label !== undefined
+            ? row.label
+            : `${tempo} Sub-Threshold`; // placeholder until real labels exist
+        const sub = !row
+          ? ''
+          : row.raceMinutes !== undefined
+            ? `${row.raceMinutes}-Minute Race Pace`
+            : `${Math.round(row.speedFactor * 100)}% of CS`;
+
+        if (labelEl) labelEl.textContent = label;
+        if (subEl) subEl.textContent = sub;
+      });
+
+      renderSDCMethodNote(method);
+
+      const woTemp = getNum('woTemp', DEFAULT_INPUTS.woTemp);
+      const woDew = getNum('woDew', DEFAULT_INPUTS.woDew);
       const woSolar = document.getElementById('woSolar').value;
 
       const ttTimeSec = (ttHours * 3600) + (ttMinutes * 60) + ttSeconds;
@@ -1921,16 +2132,25 @@
         return;
       }
 
-      // 1. Calculate Sub-Threshold Workout Paces using Weather-Adjusted Jack Daniels' VDOT Formula
-      const pace = key => formatVelocity(
-        vdotVelocityForDuration(idealVdot, PACE_DURATIONS[key]),
-        woHeatFactor
-      );
+      // Sections 2 and 4 both read this one model, so the training paces and
+      // the SDC circles can never disagree.
+      const model = buildTrainingModel({ idealTtSec, ttDistance, idealVdot, woHeatFactor, method });
 
-      document.getElementById('pace45s15s').textContent = pace('r45s');
-      document.getElementById('pace3min').textContent = pace('r3min');
-      document.getElementById('pace6min').textContent = pace('r6min');
-      document.getElementById('pace10min').textContent = pace('r10min');
+      if (!model.ok) {
+        resetOutputFields();
+        const plot = document.getElementById('sdcPlot');
+        if (plot) plot.innerHTML = `<div class="sdc-empty">${model.message}</div>`;
+        saveState();
+        return;
+      }
+
+      // 1. Training pace targets, from the weather-adjusted model speeds (so
+      //    the heat factor is already applied: 1.0 here).
+      method.tempos.forEach((row, i) => {
+        const circle = model.circles[i];
+        document.getElementById(tempoElementId('pace', row.tempo)).textContent =
+          formatVelocity(circle.speedKmh * 1000 / 60, 1.0);
+      });
 
       // 2. Calculate Race Time Projections using Weather-Adjusted Riegel's Formula
       const time5kRiegel = riegelTime(ttDistance, idealTtSec, 5000, riegelExponent) * woHeatFactor;
@@ -1941,9 +2161,7 @@
       document.getElementById('pred10k').textContent = formatRaceLine(time10kRiegel, 10000);
       document.getElementById('predHm').textContent = formatRaceLine(timeHmRiegel, 21097.5);
 
-      // Section 4 is perfect-weather only: pass the ideal (already
-      // weather-adjusted) ITT and VDOT, and deliberately not woHeatFactor.
-      renderSDC(idealTtSec, ttDistance);
+      renderSDC(model, method);
 
       saveState();
     }
@@ -1967,9 +2185,16 @@
         if (!raw) return;
         const data = JSON.parse(raw);
         inputIds.forEach(id => {
-          if (id === 'sdcShowWko5Phases') {
+          if (id === 'sdcShowCusickSolaPhases') {
             const box = document.getElementById(id);
             if (box) box.checked = false;
+            return;
+          }
+          if (id === 'trainingMethod') {
+            if (TRAINING_METHODS[data[id]]) {
+              const el = document.getElementById(id);
+              if (el) el.value = data[id];
+            }
             return;
           }
           if (data[id] !== undefined && data[id] !== null && data[id] !== "") {
@@ -1983,6 +2208,7 @@
     }
 
     function init() {
+      applyDefaultInputs();
       loadState();
       recalculate();
 
