@@ -797,7 +797,7 @@
     // from CS and the athlete parameters (see buildAndante), so both methods
     // share the exact same range and ellipse. This descriptor only names it for
     // the section-2 row.
-    const ANDANTE_TEMPO = { tempo: 'andante', label: 'andante' };
+    const ANDANTE_TEMPO = { tempo: 'andante', label: 'Easy / recovery' };
 
     const TRAINING_METHODS = { bakkenCopeland: BAKKEN_COPELAND, cusickSola: CUSICK_SOLA };
     const DEFAULT_TRAINING_METHOD = 'bakkenCopeland';
@@ -983,7 +983,7 @@
       return `${paceCore(velocityMPerMin, heatFactor, units)} /${unitLabel(units)}`;
     }
 
-    //   A speed range rendered in the active style and unit, fast end first.
+    //   A speed range rendered in the active style and unit, slow end first.
     //   Used by andante, whose range (SDC.andanteEasyFactor of the SDC from
     //   andanteShortMultiplier to andanteLongMultiplier x TTE) is the only
     //   range among the training targets.
@@ -992,11 +992,11 @@
       if (style === 'speed') {
         const fast = speedValue(fastMPerMin, heatFactor, units);
         const slow = speedValue(slowMPerMin, heatFactor, units);
-        return `${speedCore(fast)} ~ ${speedCore(slow)} ${speedLabel(units)}`;
+        return `${speedCore(slow)} ~ ${speedCore(fast)} ${speedLabel(units)}`;
       }
       const fast = paceCore(fastMPerMin, heatFactor, units);
       const slow = paceCore(slowMPerMin, heatFactor, units);
-      return `${fast} ~ ${slow} /${unitLabel(units)}`;
+      return `${slow} ~ ${fast} /${unitLabel(units)}`;
     }
 
     function formatRateFromTime(totalSeconds, distanceMeters) {
