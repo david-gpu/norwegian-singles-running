@@ -340,7 +340,7 @@
        its frequency colours, the gray training zone, the athlete's curve, and
        their race result. */
     .sdc-swatch-volume {
-      background-image: linear-gradient(90deg, #9b1e22, #c15627, #f3ba25, #c1cf5c, #4eb068);
+      background-image: linear-gradient(90deg, #9b1e22, #c15627, #fdca2f, #c1cf5c, #4eb068);
     }
 
     .sdc-swatch-training {
@@ -1198,19 +1198,19 @@
     //   steps) and keep the high-frequency stretch of the band the same hue as
     //   the Cusick & Sola arrows.
     const SDC_PALETTE = {
-      dangerRed:   'oklch(0.45 0.16 25)',
-      caution:     'oklch(0.58 0.15 42)',
-      warmOrange:  'oklch(0.72 0.16 55)',
-      golden:      'oklch(0.82 0.16 85)',
-      greenYellow: 'oklch(0.82 0.14 115)',
-      safeGreen:   'oklch(0.68 0.14 150)',
-      training:    'oklch(0.52 0.01 260)',
-      sdc:         'oklch(0.62 0.22 27)',
-      starFill:    'oklch(0.62 0.22 27)',
-      starStroke:  'oklch(0.35 0.14 27)',
-      axis:        '#4a4a4a',
-      axisLabel:   '#a0a0a0',
-      hover:       '#8a8a8a'
+      dangerRed:        'oklch(0.45 0.16 25)',
+      cautionOrangeRed: 'oklch(0.58 0.15 42)',
+      warmOrange:       'oklch(0.72 0.16 55)',
+      golden:           'oklch(0.86 0.165 88.5)',
+      greenYellow:      'oklch(0.82 0.14 115)',
+      safeGreen:        'oklch(0.68 0.14 150)',
+      training:         'oklch(0.52 0.01 260)',
+      sdc:              'oklch(0.62 0.22 27)',
+      starFill:         'oklch(0.62 0.22 27)',
+      starStroke:       'oklch(0.35 0.14 27)',
+      axis:             '#4a4a4a',
+      axisLabel:        '#a0a0a0',
+      hover:            '#8a8a8a'
     };
 
     //   Where the frequency-colour ramp turns, measured from the athlete's own
@@ -1218,8 +1218,12 @@
     //   the golden zone spanning the extensive-phase training circles and
     //   declining well past them. The leads and factors are constants because
     //   every one of them is a training role, not a fixed clock time.
+    //
+    //   cautionLead is tied to the intensive phase: the caution anchor sits on
+    //   the left edge of Cusick & Sola's arrow #2, so the red-to-amber turn
+    //   marks exactly where the intensive phase begins. It is assigned from
+    //   SDC.arrow2RightOffsetMinutes below, not restated here.
     const SDC_FREQUENCY_COLOR = {
-      cautionLead: 15,
       warmOrangeLead: 5,
       greenYellowFactor: 1.2,
       safeFactor: 2,
@@ -1265,6 +1269,11 @@
       paceTicksSecondsPerMile: [2400, 1800, 1500, 1260, 1080, 900, 810, 720, 660, 600, 540, 480, 420, 380, 340, 305, 275, 250, 225, 205, 185],
       paceTickMinGapPx: 18
     };
+
+    //   The red-to-amber turn of the frequency colours is the intensive phase's
+    //   left edge, so it is read from the arrow that draws that edge rather
+    //   than kept as a second copy of the same number.
+    SDC_FREQUENCY_COLOR.cautionLead = SDC.arrow2RightOffsetMinutes;
 
     const SDC_DEFAULTS = {
       dPrime: DEFAULT_INPUTS.sdcDPrime,
@@ -1541,10 +1550,12 @@
     //   rather than fixed in place.
     //
     //   What each colour means:
-    //     - dangerRed: the durations the athlete rarely trains at
+    //     - dangerRed: the durations the athlete rarely trains at;
+    //     - cautionOrangeRed: the intensive phase, from arrow #2's left edge;
     //     - warmOrange: the transitional build towards the golden zone;
-    //     - golden: Bakken's golden zone, where the bulk of the hard sessions happen
-    //     - greenYellow: transition towards easy runs
+    //     - golden: Bakken's golden zone, where the bulk of the hard sessions
+    //       happen;
+    //     - greenYellow: transition towards easy runs;
     //     - safeGreen: the longer easy / recovery runs where most of the training happens
     //   The gradient and the phase-arrow tints both resolve their colours from
     //   these same anchors, so an arrow and the band it names can never
@@ -1560,7 +1571,7 @@
         ?? circleDurations[circleDurations.length - 1]).durationMin;
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.dangerRed },
-        { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.caution },
+        { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.cautionOrangeRed },
         { t: presto - SDC_FREQUENCY_COLOR.warmOrangeLead, color: SDC_PALETTE.warmOrange },
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
