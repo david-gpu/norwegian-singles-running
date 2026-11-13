@@ -520,8 +520,8 @@
 
     <div class="grid-2">
       <div class="input-group">
-        <label for="ttDistance">Distance (m)</label>
-        <input type="number" id="ttDistance" inputmode="numeric" value="" oninput="recalculate()" onchange="recalculate()">
+        <label for="ttDistanceMeters">Distance (m)</label>
+        <input type="number" id="ttDistanceMeters" inputmode="numeric" value="" oninput="recalculate()" onchange="recalculate()">
       </div>
 
       <div class="input-group">
@@ -538,12 +538,12 @@
 
     <div class="grid-3">
       <div class="input-group">
-        <label for="ttTemp">Temperature (&deg;C)</label>
-        <input type="number" id="ttTemp" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttTemp'); recalculate()">
+        <label for="ttTempCelsius">Temperature (&deg;C)</label>
+        <input type="number" id="ttTempCelsius" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttTempCelsius'); recalculate()">
       </div>
       <div class="input-group">
-        <label for="ttDew">Dew Pt (&deg;C)</label>
-        <input type="number" id="ttDew" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttDew'); recalculate()">
+        <label for="ttDewPtCelsius">Dew Pt (&deg;C)</label>
+        <input type="number" id="ttDewPtCelsius" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('ttDewPtCelsius'); recalculate()">
       </div>
       <div class="input-group">
         <label for="ttSolar">Sun Exposure</label>
@@ -582,12 +582,12 @@
 
     <div class="grid-3">
       <div class="input-group no-margin">
-        <label for="woTemp">Temperature (&deg;C)</label>
-        <input type="number" id="woTemp" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woTemp'); recalculate()">
+        <label for="woTempCelsius">Temperature (&deg;C)</label>
+        <input type="number" id="woTempCelsius" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woTempCelsius'); recalculate()">
       </div>
       <div class="input-group no-margin">
-        <label for="woDew">Dew Point (&deg;C)</label>
-        <input type="number" id="woDew" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woDew'); recalculate()">
+        <label for="woDewPtCelsius">Dew Point (&deg;C)</label>
+        <input type="number" id="woDewPtCelsius" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('woDewPtCelsius'); recalculate()">
       </div>
       <div class="input-group no-margin">
         <label for="woSolar">Sun Exposure</label>
@@ -695,16 +695,19 @@
     <div class="card sdc-card">
       <div class="sdc-controls">
         <div class="input-group no-margin">
-          <label for="sdcDPrime">Anaerobic Capacity D&prime; (m)</label>
-          <input type="number" id="sdcDPrime" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcDPrime'); recalculate()">
+          <label for="sdcDPrimeMeters">Anaerobic Capacity D&prime; (m)</label>
+          <input type="number" id="sdcDPrimeMeters" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcDPrimeMeters'); recalculate()">
+          <div class="help-text">Typical: 100 ~ 200</div>
         </div>
         <div class="input-group no-margin">
-          <label for="sdcTTE">Time to Exhaustion (min)</label>
-          <input type="number" id="sdcTTE" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcTTE'); recalculate()">
+          <label for="sdcTTEMinutes">Time to Exhaustion (min)</label>
+          <input type="number" id="sdcTTEMinutes" inputmode="numeric" step="1" value="" oninput="recalculate()" onchange="roundInputToInt('sdcTTEMinutes'); recalculate()">
+          <div class="help-text">Typical: 30 ~ 60</div>
         </div>
         <div class="input-group no-margin">
-          <label for="sdcDecay">Decay at 2&times; TTE (%)</label>
-          <input type="number" id="sdcDecay" inputmode="decimal" step="0.1" min="1" max="99" value="" oninput="recalculate()" onchange="formatInputToFixed('sdcDecay', 1); recalculate()">
+          <label for="sdcDecay2xTTEPct">Decay at 2&times; TTE (%)</label>
+          <input type="number" id="sdcDecay2xTTEPct" inputmode="decimal" step="0.1" min="1" max="99" value="" oninput="recalculate()" onchange="formatInputToFixed('sdcDecay2xTTEPct', 1); recalculate()">
+          <div class="help-text">Typical: 12% ~ 18%</div>
         </div>
       </div>
       <div class="sdc-legend">
@@ -714,7 +717,7 @@
         <span class="sdc-key"><span class="sdc-swatch sdc-swatch-itt"></span>Time Trial</span>
         <label class="sdc-key sdc-toggle" for="sdcShowCusickSolaPhases">
           <input type="checkbox" id="sdcShowCusickSolaPhases">
-          View Cusick &amp; Sola extensive (1), and intensive (2) phases
+          View Extensive (1), and Intensive (2) Phases
         </label>
       </div>
     </div>
@@ -727,8 +730,10 @@
     // retired by bumping the version. Loading is forgiving: an unknown
     // training method is ignored, the phase-arrow toggle always starts
     // unchecked (a view choice should not surprise the user on reload),
-    // and corrupted storage falls back silently to DEFAULT_INPUTS.
-    const STORAGE_KEY = 'running_calc_inputs_v15';
+    // and corrupted storage falls back silently to DEFAULT_INPUTS. Bumping
+    // the version deliberately retires the pre-unit-suffixed ids, so an old
+    // key cannot repopulate an input that no longer exists.
+    const STORAGE_KEY = 'running_calc_inputs_v16';
 
     // =====================================================================
     // DEFAULT INPUTS
@@ -739,23 +744,26 @@
     //   weather defaults are shared: the workout relies on exactly the same
     //   numbers as the race day, so the factor shown in sections 2 and 3
     //   starts at 1.0.
-    const WEATHER_DEFAULTS = { tempC: 12, dewC: 6, solar: 'Partly Sunny' };
+    const WEATHER_DEFAULTS = { tempCelsius: 12, dewPtCelsius: 6, solar: 'Partly Sunny' };
 
+    //   Each key is both the input's DOM id and the name of the value, so the
+    //   unit is stated once and applyDefaultInputs can write the defaults by
+    //   id directly.
     const DEFAULT_INPUTS = {
-      ttDistance: 5000,
+      ttDistanceMeters: 5000,
       ttHours: 0,
       ttMinutes: 25,
       ttSeconds: 0,
-      ttTemp: WEATHER_DEFAULTS.tempC,
-      ttDew: WEATHER_DEFAULTS.dewC,
+      ttTempCelsius: WEATHER_DEFAULTS.tempCelsius,
+      ttDewPtCelsius: WEATHER_DEFAULTS.dewPtCelsius,
       ttSolar: WEATHER_DEFAULTS.solar,
       riegelExponent: 1.15,
-      woTemp: WEATHER_DEFAULTS.tempC,
-      woDew: WEATHER_DEFAULTS.dewC,
+      woTempCelsius: WEATHER_DEFAULTS.tempCelsius,
+      woDewPtCelsius: WEATHER_DEFAULTS.dewPtCelsius,
       woSolar: WEATHER_DEFAULTS.solar,
-      sdcDPrime: 150,
-      sdcTTE: 35,
-      sdcDecay: 17
+      sdcDPrimeMeters: 150,
+      sdcTTEMinutes: 35,
+      sdcDecay2xTTEPct: 15
     };
 
     //   Writes every default into its input, formatting the non-integer ones
@@ -768,7 +776,7 @@
         if (!el) return;
         const value = DEFAULT_INPUTS[id];
         el.value = (id === 'riegelExponent') ? value.toFixed(2)
-          : (id === 'sdcDecay') ? value.toFixed(1)
+          : (id === 'sdcDecay2xTTEPct') ? value.toFixed(1)
           : value;
       });
     }
@@ -847,9 +855,9 @@
     }
 
     const inputIds = [
-      'ttDistance', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTemp', 'ttDew', 'ttSolar',
-      'riegelExponent', 'woTemp', 'woDew', 'woSolar', 'units', 'outputStyle',
-      'trainingMethod', 'sdcDPrime', 'sdcTTE', 'sdcDecay', 'sdcShowCusickSolaPhases'
+      'ttDistanceMeters', 'ttHours', 'ttMinutes', 'ttSeconds', 'ttTempCelsius', 'ttDewPtCelsius', 'ttSolar',
+      'riegelExponent', 'woTempCelsius', 'woDewPtCelsius', 'woSolar', 'units', 'outputStyle',
+      'trainingMethod', 'sdcDPrimeMeters', 'sdcTTEMinutes', 'sdcDecay2xTTEPct', 'sdcShowCusickSolaPhases'
     ];
 
     function getNum(id, defaultVal = 0) {
@@ -947,13 +955,13 @@
       return vo2 / percentMax;
     }
 
-    function vdotVelocityForDuration(vdot, targetDurationMinutes) {
-      if (!vdot || !targetDurationMinutes || vdot <= 0 || targetDurationMinutes <= 0) return 0;
+    function vdotVelocityForDuration(vdot, durationMinutes) {
+      if (!vdot || !durationMinutes || vdot <= 0 || durationMinutes <= 0) return 0;
 
       // Daniels' %VO2max sustainable as a function of duration (same curve
       // used by calculateVDOT, applied here in the forward direction).
-      const percentMax = 0.8 + (0.1894393 * Math.exp(-0.012778 * targetDurationMinutes)) +
-                                (0.2989558 * Math.exp(-0.1932605 * targetDurationMinutes));
+      const percentMax = 0.8 + (0.1894393 * Math.exp(-0.012778 * durationMinutes)) +
+                                (0.2989558 * Math.exp(-0.1932605 * durationMinutes));
       const targetVo2 = vdot * percentMax;
 
       // Invert Daniels' VO2 = -4.60 + 0.182258*v + 0.000104*v^2 for velocity
@@ -1278,9 +1286,9 @@
     SDC_FREQUENCY_COLOR.cautionLead = SDC.arrow2RightOffsetMinutes;
 
     const SDC_DEFAULTS = {
-      dPrime: DEFAULT_INPUTS.sdcDPrime,
-      tte: DEFAULT_INPUTS.sdcTTE,
-      decay: DEFAULT_INPUTS.sdcDecay
+      dPrimeMeters: DEFAULT_INPUTS.sdcDPrimeMeters,
+      tteMinutes: DEFAULT_INPUTS.sdcTTEMinutes,
+      decay2xTTEPct: DEFAULT_INPUTS.sdcDecay2xTTEPct
     };
 
     // =====================================================================
@@ -1312,8 +1320,9 @@
     //   so they are never heat-adjusted. The D' and TTE defaults come from
     //   JSAMS 2022 (see
     //   https://www.jsams.org/article/S1440-2440(22)00178-5/fulltext); the
-    //   decay default is typical of recreational runners, and the input
-    //   accepts one decimal place. The values live in DEFAULT_INPUTS.
+    //   decay default is typical of recreational runners (the input's subtext
+    //   gives the typical 12% ~ 18% band), and the input accepts one decimal
+    //   place. The values live in DEFAULT_INPUTS.
     function sdcAerobicFactor(tMinutes, tteMinutes, decayFraction) {
       if (tMinutes <= tteMinutes) return 1;
       return 1 - decayFraction * Math.log2(tMinutes / tteMinutes);
@@ -1545,24 +1554,25 @@
     //   and allegro circle durations as its range ends.
     //   The inputs are section 4's D'/TTE/decay; the layout (circles, phase
     //   arrows) follows the selected training method.
-    function buildTrainingModel({ idealTtSec, ttDistance, idealVdot, woHeatFactor, method }) {
+    function buildTrainingModel({ idealTtSec, ttDistanceMeters, idealVdot, woHeatFactor, method }) {
       const inputs = sdcInputs();
       const woIdealSec = (idealTtSec > 0 && woHeatFactor > 0) ? idealTtSec * woHeatFactor : 0;
       const tMinutes = woIdealSec > 0 ? woIdealSec / 60 : 0;
-      const ttSpeedKmh = woIdealSec > 0 ? (ttDistance / 1000) / (woIdealSec / 3600) : 0;
+      const ttSpeedKmh = woIdealSec > 0 ? (ttDistanceMeters / 1000) / (woIdealSec / 3600) : 0;
 
       const model = {
         ok: false, message: '', inputs, cs: 0, tMinutes, ttSpeedKmh, circles: [],
         andante: null
       };
 
-      if (!(idealTtSec > 0) || !(ttDistance > 0) || !(tMinutes > 0) || !(ttSpeedKmh > 0) ||
-          !(inputs.tte > 0) || inputs.tte >= SDC.maxMinutes) {
+      if (!(idealTtSec > 0) || !(ttDistanceMeters > 0) || !(tMinutes > 0) || !(ttSpeedKmh > 0) ||
+          !(inputs.tteMinutes > 0) || inputs.tteMinutes >= SDC.maxMinutes) {
         model.message = 'Enter a valid time trial, and a TTE under 180 minutes.';
         return model;
       }
 
-      const csValue = solveCriticalSpeed(tMinutes, ttSpeedKmh, inputs.dPrime, inputs.tte, inputs.decay);
+      const csValue = solveCriticalSpeed(
+        tMinutes, ttSpeedKmh, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
       if (!(csValue > 0)) {
         model.message = 'The time trial is too short for this D\u2032; the curve cannot be fitted.';
         return model;
@@ -1570,7 +1580,8 @@
       model.cs = csValue;
 
       const curveDurationOf = speed =>
-        sdcDurationAtSpeed(speed, csValue, inputs.dPrime, inputs.tte, inputs.decay) ?? inputs.tte;
+        sdcDurationAtSpeed(speed, csValue, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction) ??
+          inputs.tteMinutes;
 
       const isCusick = method === CUSICK_SOLA;
       const rowSpeed = isCusick
@@ -1584,13 +1595,15 @@
       //   at the same relative effort under the curve, whatever the athlete
       //   or the weather.
       const anchorIndex = Math.max(0, method.tempos.findIndex(row => row.tempo === 'presto'));
-      const ratio = Math.max(SDC.trainingCircleMinRatio, curveDurationOf(speeds[anchorIndex]) / inputs.tte);
+      const ratio = Math.max(SDC.trainingCircleMinRatio,
+        curveDurationOf(speeds[anchorIndex]) / inputs.tteMinutes);
 
       //   The centre of intensive arrow #2, used as Cusick's prestissimo x:
       //   on the log x axis a rectangle's centre is the geometric mean of
       //   its edge durations.
       const arrow2CenterMinutes = Math.sqrt(
-        (inputs.tte - SDC.arrow2LeftOffsetMinutes) * (inputs.tte - SDC.arrow2RightOffsetMinutes));
+        (inputs.tteMinutes - SDC.arrow2LeftOffsetMinutes) *
+        (inputs.tteMinutes - SDC.arrow2RightOffsetMinutes));
 
       //   Durations are the ratio-placed curve duration for every tempo except
       //   prestissimo, which has its own anchor: Bakken's fixed session anchor
@@ -1622,12 +1635,12 @@
     function buildAndante(csValue, inputs, circles) {
       const durationOf = tempo => {
         const circle = circles.find(c => c.tempo === tempo);
-        return circle ? circle.durationMin : inputs.tte;
+        return circle ? circle.durationMin : inputs.tteMinutes;
       };
       const shortDurationMin = SDC.andanteShortMultiplier * durationOf('presto');
       const longDurationMin = SDC.andanteLongMultiplier * durationOf('allegro');
       const speedAt = t => SDC.andanteEasyFactor * csValue *
-        sdcAerobicFactor(t, inputs.tte, inputs.decay);
+        sdcAerobicFactor(t, inputs.tteMinutes, inputs.decayFraction);
       return {
         speedKmh: speedAt(shortDurationMin),
         longSpeedKmh: speedAt(longDurationMin),
@@ -1643,14 +1656,15 @@
       return (ttSpeed - anaerobicAtAnchor) / aerobicFactor;
     }
 
+    //   decay2xTTEPct is the raw user percentage; decayFraction is the model
+    //   value it stands for (fraction of CS lost per doubling past TTE).
     function sdcInputs() {
-      const dPrime = getNum('sdcDPrime', SDC_DEFAULTS.dPrime);
-      const tte = getNum('sdcTTE', SDC_DEFAULTS.tte);
-      const decayPct = getNum('sdcDecay', SDC_DEFAULTS.decay);
+      const decay2xTTEPct = getNum('sdcDecay2xTTEPct', SDC_DEFAULTS.decay2xTTEPct);
       return {
-        dPrime: Math.max(0, dPrime),
-        tte: Math.max(0, tte),
-        decay: Math.min(0.99, Math.max(0.01, decayPct / 100))
+        dPrimeMeters: Math.max(0, getNum('sdcDPrimeMeters', SDC_DEFAULTS.dPrimeMeters)),
+        tteMinutes: Math.max(0, getNum('sdcTTEMinutes', SDC_DEFAULTS.tteMinutes)),
+        decay2xTTEPct,
+        decayFraction: Math.min(0.99, Math.max(0.01, decay2xTTEPct / 100))
       };
     }
 
@@ -1663,7 +1677,7 @@
     //   an arrow and the band it names can never disagree at any weather or
     //   ratio.
     function sdcFrequencyColorAnchors(inputs, layout) {
-      const { tte } = inputs;
+      const { tteMinutes } = inputs;
       // The golden stretch spans the extensive-phase training circles: it
       // opens at presto and closes at allegro. Resolve those by tempo rather
       // than by list ends, since Cusick leads with a prestissimo circle.
@@ -1680,7 +1694,7 @@
       const safeGreen = Math.max(greenYellow, layout.andante.shortDurationMin);
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.dangerRed },
-        { t: tte - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.cautionOrangeRed },
+        { t: tteMinutes - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.cautionOrangeRed },
         { t: presto - SDC_FREQUENCY_COLOR.warmOrangeLead, color: SDC_PALETTE.warmOrange },
         { t: presto, color: SDC_PALETTE.golden },
         { t: allegro, color: SDC_PALETTE.golden },
@@ -1866,8 +1880,8 @@
         return d;
       };
 
-      const aerobicAt = t => cs * sdcAerobicFactor(t, inputs.tte, inputs.decay);
-      const totalAt = t => aerobicAt(t) + sdcAnaerobic(t, inputs.dPrime);
+      const aerobicAt = t => cs * sdcAerobicFactor(t, inputs.tteMinutes, inputs.decayFraction);
+      const totalAt = t => aerobicAt(t) + sdcAnaerobic(t, inputs.dPrimeMeters);
 
       const plotGroup = sdcSvgElement('g', { 'clip-path': 'url(#sdcClip)' });
 
@@ -1902,7 +1916,8 @@
       // constant down each vertical slice. Both are needed: the vertical extent
       // alone says nothing about volume, and the colour alone says nothing
       // about intensity.
-      const intensityBandShift = (1 - SDC_FREQUENCY_COLOR.intensityBandTopFraction) * totalAt(inputs.tte);
+      const intensityBandShift =
+        (1 - SDC_FREQUENCY_COLOR.intensityBandTopFraction) * totalAt(inputs.tteMinutes);
       const intensityBandFloorAt = t => Math.max(0, totalAt(t) - intensityBandShift);
       // The inset is the blur radius converted from pixels to km/h, so the
       // feather stays the same width on screen whatever the plot's height.
@@ -1926,14 +1941,15 @@
       // The optional phase arrows; placement rules are specified in the
       // section 4 methodology comment above.
       if (showPhases) {
-        const sdcAtTte = sdcSpeedAt(inputs.tte, cs, inputs.dPrime, inputs.tte, inputs.decay);
+        const sdcAtTte = sdcSpeedAt(
+          inputs.tteMinutes, cs, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
         const arrowLowSpeed = SDC.arrowLowFraction * sdcAtTte;
         const arrowHighSpeed = SDC.arrowHighFraction * sdcAtTte;
 
         {
-          const arrowStartMinutes = inputs.tte * SDC.arrowStartMinutes;
+          const arrowStartMinutes = inputs.tteMinutes * SDC.arrowStartMinutes;
           const arrowX = xScale(Math.min(SDC.maxMinutes, arrowStartMinutes));
-          const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tte * SDC.arrowEndMinutes));
+          const tipX = xScale(Math.min(SDC.maxMinutes, inputs.tteMinutes * SDC.arrowEndMinutes));
           const shaftRightX = arrowX + (tipX - arrowX) * (1 - SDC.arrowHeadFraction);
 
           if (tipX > arrowX) {
@@ -1980,8 +1996,8 @@
           }
         }
 
-        const arrow2LeftDur = inputs.tte - SDC.arrow2LeftOffsetMinutes;
-        const arrow2RightDur = inputs.tte - SDC.arrow2RightOffsetMinutes;
+        const arrow2LeftDur = inputs.tteMinutes - SDC.arrow2LeftOffsetMinutes;
+        const arrow2RightDur = inputs.tteMinutes - SDC.arrow2RightOffsetMinutes;
         // Rectangle center in the log-x axis: the geometric mean of the two
         // edge durations. It is where the Cusick prestissimo circle is pinned.
         const arrow2CenterMinutes = Math.sqrt(arrow2LeftDur * arrow2RightDur);
@@ -1993,7 +2009,7 @@
 
           const xLeft = xScale(arrow2RightDur);
           const xRight = xScale(arrow2LeftDur);
-          const tipX = xScale(inputs.tte * SDC.arrow2TipMultiplier);
+          const tipX = xScale(inputs.tteMinutes * SDC.arrow2TipMultiplier);
           const yBottom = Math.max(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
           const yTop = Math.min(yScale(arrow2BaseSpeed), yScale(arrow2TopSpeed));
 
@@ -2043,7 +2059,8 @@
       //   the curve it was fitted to and under the circles.
       let sdcLine = '';
       samples.forEach((t, i) => {
-        const value = sdcSpeedAt(t, cs, inputs.dPrime, inputs.tte, inputs.decay);
+        const value = sdcSpeedAt(
+          t, cs, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
         sdcLine += `${i === 0 ? 'M' : 'L'}${xScale(t).toFixed(2)},${yScale(value).toFixed(2)}`;
       });
       plotGroup.appendChild(sdcSvgElement('path', {
@@ -2279,8 +2296,8 @@
         const cursorFraction = Math.min(1, Math.max(0, (plotBottom - svgY) / (plotBottom - plotTop)));
         const cursorSpeed = cursorFraction * SDC.maxSpeed;
 
-        const aerobic = cs * sdcAerobicFactor(minutes, inputs.tte, inputs.decay);
-        const anaerobic = sdcAnaerobic(minutes, inputs.dPrime);
+        const aerobic = cs * sdcAerobicFactor(minutes, inputs.tteMinutes, inputs.decayFraction);
+        const anaerobic = sdcAnaerobic(minutes, inputs.dPrimeMeters);
         const total = aerobic + anaerobic;
 
         const lineX = plotLeft + u * (plotRight - plotLeft);
@@ -2310,8 +2327,8 @@
           hoverLine.setAttribute('visibility', 'visible');
           hoverLineH.setAttribute('visibility', 'hidden');
 
-          const aerobic = cs * sdcAerobicFactor(circle.durationMin, inputs.tte, inputs.decay);
-          const anaerobic = sdcAnaerobic(circle.durationMin, inputs.dPrime);
+          const aerobic = cs * sdcAerobicFactor(circle.durationMin, inputs.tteMinutes, inputs.decayFraction);
+          const anaerobic = sdcAnaerobic(circle.durationMin, inputs.dPrimeMeters);
           showTip(circle.durationMin, circle.speedKmh, aerobic + anaerobic);
 
           const plotRect = plot.getBoundingClientRect();
@@ -2442,12 +2459,12 @@
     }
 
     function recalculate() {
-      const ttDistance = getNum('ttDistance', DEFAULT_INPUTS.ttDistance);
+      const ttDistanceMeters = getNum('ttDistanceMeters', DEFAULT_INPUTS.ttDistanceMeters);
       const ttHours = getNum('ttHours', DEFAULT_INPUTS.ttHours);
       const ttMinutes = getNum('ttMinutes', DEFAULT_INPUTS.ttMinutes);
       const ttSeconds = getNum('ttSeconds', DEFAULT_INPUTS.ttSeconds);
-      const ttTemp = getNum('ttTemp', DEFAULT_INPUTS.ttTemp);
-      const ttDew = getNum('ttDew', DEFAULT_INPUTS.ttDew);
+      const ttTempCelsius = getNum('ttTempCelsius', DEFAULT_INPUTS.ttTempCelsius);
+      const ttDewPtCelsius = getNum('ttDewPtCelsius', DEFAULT_INPUTS.ttDewPtCelsius);
       const ttSolar = document.getElementById('ttSolar').value;
       const riegelExponent = getNum('riegelExponent', DEFAULT_INPUTS.riegelExponent);
 
@@ -2495,8 +2512,8 @@
 
       renderSDCMethodNote(method);
 
-      const woTemp = getNum('woTemp', DEFAULT_INPUTS.woTemp);
-      const woDew = getNum('woDew', DEFAULT_INPUTS.woDew);
+      const woTempCelsius = getNum('woTempCelsius', DEFAULT_INPUTS.woTempCelsius);
+      const woDewPtCelsius = getNum('woDewPtCelsius', DEFAULT_INPUTS.woDewPtCelsius);
       const woSolar = document.getElementById('woSolar').value;
 
       const ttTimeSec = (ttHours * 3600) + (ttMinutes * 60) + ttSeconds;
@@ -2509,14 +2526,14 @@
       // and section 3's estimates are read straight off that curve, so they
       // answer "what could I race in these conditions", matching the
       // section 2 label in the UI.
-      const ttWbgt = calculateWBGT(ttTemp, ttDew, ttSolar);
+      const ttWbgt = calculateWBGT(ttTempCelsius, ttDewPtCelsius, ttSolar);
       const ttHeatFactor = getHeatFactor(ttWbgt);
 
-      const woWbgt = calculateWBGT(woTemp, woDew, woSolar);
+      const woWbgt = calculateWBGT(woTempCelsius, woDewPtCelsius, woSolar);
       const woHeatFactor = getHeatFactor(woWbgt);
 
       const idealTtSec = ttTimeSec > 0 ? ttTimeSec / ttHeatFactor : 0;
-      const idealVdot = calculateVDOT(ttDistance, idealTtSec);
+      const idealVdot = calculateVDOT(ttDistanceMeters, idealTtSec);
 
       document.getElementById('dispTtWbgt').textContent = `${Math.round(ttWbgt)}`;
       const ttPenaltyPct = ((ttHeatFactor - 1.0) * 100).toFixed(1);
@@ -2526,7 +2543,7 @@
       const penaltyPct = ((woHeatFactor - 1.0) * 100).toFixed(1);
       document.getElementById('dispFactor').textContent = `+${penaltyPct}% slowdown`;
 
-      if (ttDistance <= 0 || idealTtSec <= 0) {
+      if (ttDistanceMeters <= 0 || idealTtSec <= 0) {
         resetOutputFields();
         resetSDC();
         saveState();
@@ -2535,7 +2552,9 @@
 
       // Sections 2 and 4 both read this one model, so the training paces and
       // the SDC circles can never disagree.
-      const model = buildTrainingModel({ idealTtSec, ttDistance, idealVdot, woHeatFactor, method });
+      const model = buildTrainingModel({
+        idealTtSec, ttDistanceMeters, idealVdot, woHeatFactor, method
+      });
 
       if (!model.ok) {
         resetOutputFields();
@@ -2566,12 +2585,13 @@
       //    two models side by side.
       const estimatePlaceholder = formatRaceLine(0, 5000);
       const riegelReference = meters =>
-        riegelTime(ttDistance, idealTtSec, meters, riegelExponent) * woHeatFactor;
+        riegelTime(ttDistanceMeters, idealTtSec, meters, riegelExponent) * woHeatFactor;
       [[5000, 'pred5k', 'riegel5k'],
        [10000, 'pred10k', 'riegel10k'],
        [21097.5, 'predHm', 'riegelHm']].forEach(([meters, id, riegelId]) => {
         const raceMinutes = sdcRaceTimeMinutes(
-          meters, model.cs, model.inputs.dPrime, model.inputs.tte, model.inputs.decay);
+          meters, model.cs, model.inputs.dPrimeMeters, model.inputs.tteMinutes,
+          model.inputs.decayFraction);
         document.getElementById(id).textContent =
           raceMinutes === null ? estimatePlaceholder : formatRaceLine(raceMinutes * 60, meters);
         document.getElementById(riegelId).textContent =
