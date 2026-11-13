@@ -685,6 +685,13 @@
         <div class="metric-sublabel" id="riegelHm">Riegel: --:--:--</div>
       </div>
     </div>
+    <div class="metric-row">
+      <div class="metric-label">Marathon</div>
+      <div class="metric-value-stack">
+        <div class="metric-value" id="predMarathon">--:--:-- (--:-- /km)</div>
+        <div class="metric-sublabel" id="riegelMarathon">Riegel: --:--:--</div>
+      </div>
+    </div>
   </div>
   </div>
   </div>
@@ -1339,17 +1346,32 @@
 
     //   Duration at which the SDC has a given speed, on its descending branch
     //   (t >= TTE), where sdcSpeedAt is monotonic decreasing. Returns null
-    //   when the speed is not below the curve at TTE, and the 180 min plot
-    //   cutoff when the curve never drops that low.
+    //   when the speed is not below the curve at TTE. The search runs to the
+    //   curve's own horizon, TTE·2^(1/d), where the aerobic factor reaches
+    //   zero — never to section 4's 180 min display cutoff, which is purely
+    //   a plot choice and must not shape any duration the model reports. If
+    //   the curve is still at or above the speed at that horizon (only
+    //   possible when the anaerobic term dominates), the duration is outside
+    //   the model and null is returned. The bracket doubles from TTE exactly
+    //   as sdcRaceTimeMinutes does, so a small decay (horizon astronomically
+    //   far out) still converges without overflowing the bisection.
     function sdcDurationAtSpeed(speed, cs, dPrimeMeters, tteMinutes, decayFraction) {
-      if (!(tteMinutes > 0)) return null;
+      if (!(tteMinutes > 0) || !(decayFraction > 0)) return null;
       const speedAtTte = sdcSpeedAt(tteMinutes, cs, dPrimeMeters, tteMinutes, decayFraction);
       if (!(speed < speedAtTte)) return null;
-      if (sdcSpeedAt(SDC.maxMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) >= speed) {
-        return SDC.maxMinutes;
+
+      const horizonMinutes = tteMinutes * Math.pow(2, 1 / decayFraction);
+      if (sdcSpeedAt(horizonMinutes, cs, dPrimeMeters, tteMinutes, decayFraction) >= speed) {
+        return null;
       }
+
       let lo = tteMinutes;
-      let hi = SDC.maxMinutes;
+      let hi = Math.min(tteMinutes * 2, horizonMinutes);
+      while (hi < horizonMinutes &&
+             sdcSpeedAt(hi, cs, dPrimeMeters, tteMinutes, decayFraction) > speed) {
+        lo = hi;
+        hi = Math.min(hi * 2, horizonMinutes);
+      }
       for (let i = 0; i < 60; i++) {
         const mid = (lo + hi) / 2;
         if (sdcSpeedAt(mid, cs, dPrimeMeters, tteMinutes, decayFraction) > speed) lo = mid;
@@ -2438,10 +2460,11 @@
       document.getElementById('pred5k').textContent = racePlaceholder;
       document.getElementById('pred10k').textContent = racePlaceholder;
       document.getElementById('predHm').textContent = racePlaceholder;
+      document.getElementById('predMarathon').textContent = racePlaceholder;
 
       //   The Riegel comparison lines are placeholders too, so a degraded
       //   state never leaves a stale reference time beneath a reset estimate.
-      ['riegel5k', 'riegel10k', 'riegelHm'].forEach(id => {
+      ['riegel5k', 'riegel10k', 'riegelHm', 'riegelMarathon'].forEach(id => {
         document.getElementById(id).textContent = `Riegel: ${formatTime(0)}`;
       });
     }
@@ -2588,7 +2611,8 @@
         riegelTime(ttDistanceMeters, idealTtSec, meters, riegelExponent) * woHeatFactor;
       [[5000, 'pred5k', 'riegel5k'],
        [10000, 'pred10k', 'riegel10k'],
-       [21097.5, 'predHm', 'riegelHm']].forEach(([meters, id, riegelId]) => {
+       [21097.5, 'predHm', 'riegelHm'],
+       [42195, 'predMarathon', 'riegelMarathon']].forEach(([meters, id, riegelId]) => {
         const raceMinutes = sdcRaceTimeMinutes(
           meters, model.cs, model.inputs.dPrimeMeters, model.inputs.tteMinutes,
           model.inputs.decayFraction);
