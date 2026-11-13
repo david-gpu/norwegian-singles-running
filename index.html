@@ -9,7 +9,7 @@
 
     Try to make the code parsimonious and maintainable, not "clever": reuse code when possible,
     use shared constant values, etc. Aim to have a single source of truth: do not duplicate values,
-    or copy them from the code to the comments. Documentation should be near the code that is being
+    formulas, or copy them from the code to the comments. Documentation should be near the code that is being
     documented.
 
     The comments are organized in levels, and every level sits immediately before the code it
@@ -1066,9 +1066,7 @@
     }
 
     //   A speed range rendered in the active style and unit, slow end first.
-    //   Used by andante, whose range (SDC.andanteEasyFactor of the SDC from
-    //   andanteShortMultiplier x presto to andanteLongMultiplier x allegro) is
-    //   the only range among the training targets.
+    //   Used by the andante tempo, the only range among the training targets.
     function formatVelocityRange(fastMPerMin, slowMPerMin, heatFactor = 1.0) {
       const { units, style } = getUnitPrefs();
       if (style === 'speed') {
@@ -1164,13 +1162,15 @@
     //   but amateurs can only train here one to three times a week, or else
     //   chronic fatigue will creep. The safe green zone is where the vast majority
     //   of the training volume and frequency happens. As you train more in that
-    //   area, your durability will increase, and that will cause your
-    //   Decay at 2x TTE (%) to gradually lower, which flattens your SDC.
+    //   area, your durability will increase, and that will gradually lower your
+    //   Decay at 2x TTE (%), which flattens your SDC.
     //
     //   The remaining layers, painted in order:
-    //     - the opaque gray slab fills from the bottom of the plot up to the
-    //       area under the curve shifted down by a constant amount. This
-    //       is not where you need to be training.
+    //     - the opaque gray slab fills the whole area under the curve
+    //     - the coloured intensity band is a strip that follows the curve,
+    //       centred on bandCenterAtTTEPct of the speed at TTE with a height of
+    //       bandHeightAtTTEPct of it (see the band geometry below); its edges
+    //       are feathered by a vertical blur only;
     //     - the Cusick & Sola arrows name the modelled phases over the band,
     //       tinted to the colour it shows where they start, and sit beneath
     //       the training circles so the circles stay readable over them;
@@ -1213,11 +1213,11 @@
     //   the Cusick & Sola arrows.
     const SDC_PALETTE = {
       dangerRed:        'oklch(0.45 0.16 25)',
-      cautionOrangeRed: 'oklch(0.58 0.15 42)',
-      warmOrange:       'oklch(0.72 0.16 55)',
+      cautionOrangeRed: 'oklch(0.52 0.15 42)',
+      warmOrange:       'oklch(0.70 0.16 55)',
       golden:           'oklch(0.86 0.165 88.5)',
-      greenYellow:      'oklch(0.82 0.14 115)',
-      safeGreen:        'oklch(0.68 0.14 150)',
+      greenYellow:      'oklch(0.75 0.14 115)',
+      safeGreen:        'oklch(0.70 0.14 150)',
       training:         'oklch(0.52 0.01 260)',
       sdc:              'oklch(0.62 0.22 27)',
       starFill:         'oklch(0.62 0.22 27)',
@@ -1243,8 +1243,9 @@
     //   ellipse always agree about where easy running begins.
     const SDC_FREQUENCY_COLOR = {
       warmOrangeLead: 5,
-      greenYellowFactor: 1.2,
-      intensityBandTopFraction: 0.85,
+      greenYellowFactor: 1.15,
+      bandCenterAtTTEPct: 0.95,
+      bandHeightAtTTEPct: 0.06,
       arrowTintLead: 1.05
     };
 
@@ -1272,14 +1273,14 @@
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
-      andanteEasyFactor: 0.9,
-      andanteShortMultiplier: 2,
+      andanteEasyFactor: SDC_FREQUENCY_COLOR.bandCenterAtTTEPct,
+      andanteShortMultiplier: 1.3,
       andanteLongMultiplier: 2.5,
-      andanteEllipseHalfWidth: 9,
+      andanteEllipseHalfWidth: 5,
       trainingCircleRadius: 5,
       intensityBandBlurRadius: 4,
       trainingCircleMinRatio: 1.001,
-      xTicks: [3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180],
+      xTicks: [3, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 105, 120, 150, 180, 240],
       yTicks: [0, 5, 10, 15, 20, 25],
       yTicksImperial: [0, 3, 6, 9, 12, 15],
       paceTicksSecondsPerKm: [1200, 900, 720, 600, 480, 360, 300, 270, 240, 210, 180],
@@ -1648,7 +1649,7 @@
 
     //   The easy tempo, computed identically for either method: a range equal
     //   to the SDC scaled by SDC.andanteEasyFactor. Its fast (short) end sits
-    //   at andanteShortMultiplier x the presto circle's duration, and its slow
+    //   at andanteShortMultiplier x the allegro circle's duration, and its slow
     //   (long) end at andanteLongMultiplier x the allegro circle's duration,
     //   with the anaerobic contribution assumed zero. Both multipliers are
     //   applied to the method's own extensive-phase circles, so the range
@@ -1659,7 +1660,7 @@
         const circle = circles.find(c => c.tempo === tempo);
         return circle ? circle.durationMin : inputs.tteMinutes;
       };
-      const shortDurationMin = SDC.andanteShortMultiplier * durationOf('presto');
+      const shortDurationMin = SDC.andanteShortMultiplier * durationOf('allegro');
       const longDurationMin = SDC.andanteLongMultiplier * durationOf('allegro');
       const speedAt = t => SDC.andanteEasyFactor * csValue *
         sdcAerobicFactor(t, inputs.tteMinutes, inputs.decayFraction);
@@ -1928,27 +1929,31 @@
         fill: sdcColorToHex(SDC_PALETTE.training)
       }));
 
-      // The gray area is the area under the SDC shifted down by a constant
-      // amount, so its top edge sits just below the curve at TTE. The
-      // IntensityBand is the strip between that shifted curve and the curve
-      // itself, so it hugs the curve over the gray.
+      // The gray slab fills the whole area under the SDC.
       //
-      // The geometry answers "which intensities, at this duration, do we train
-      // at"; the frequency colours answer "how much do we train there" and are
+      // The IntensityBand is a strip that follows the SDC, offset down from the
+      // curve by a constant amount. It covers a thin band of the gray slab.
+      // Its geometry answers "which intensities, at this duration, do we train
+      // at"; the frequency colours answer "how often and how much do we train there" and are
       // constant down each vertical slice. Both are needed: the vertical extent
-      // alone says nothing about volume, and the colour alone says nothing
+      // alone says nothing about frequency or volume, and the colour alone says nothing
       // about intensity.
-      const intensityBandShift =
-        (1 - SDC_FREQUENCY_COLOR.intensityBandTopFraction) * totalAt(inputs.tteMinutes);
-      const intensityBandFloorAt = t => Math.max(0, totalAt(t) - intensityBandShift);
-      // The inset is the blur radius converted from pixels to km/h, so the
-      // feather stays the same width on screen whatever the plot's height.
+      const vTte = totalAt(inputs.tteMinutes);
+      const bandHeightAtTTEPct = Math.min(
+        2 * SDC_FREQUENCY_COLOR.bandCenterAtTTEPct,
+        Math.max(0, SDC_FREQUENCY_COLOR.bandHeightAtTTEPct));
+      const bandTopOffset =
+        (1 - SDC_FREQUENCY_COLOR.bandCenterAtTTEPct + bandHeightAtTTEPct / 2) * vTte;
+      const bandFloorOffset =
+        (1 - SDC_FREQUENCY_COLOR.bandCenterAtTTEPct - bandHeightAtTTEPct / 2) * vTte;
+      const intensityBandUpperAt = t => Math.max(0, totalAt(t) - bandTopOffset);
+      const intensityBandLowerAt = t => Math.max(0, totalAt(t) - bandFloorOffset);
+      // The edges are feathered by a vertical blur only; there is no pixel-based
+      // inset, so the band's geometric edges and its visible edges agree and its
+      // height depends only on v(TTE), never on the plot's pixel height.
       // Arrows, circles and the curve are drawn later and stay crisp.
-      const intensityBandInset = SDC.intensityBandBlurRadius / (plotBottom - plotTop) * SDC.maxSpeed;
-      const intensityBandInnerFloorAt = t => intensityBandFloorAt(t) + intensityBandInset;
-      const intensityBandInnerTopAt = t => Math.max(intensityBandInnerFloorAt(t), totalAt(t) - intensityBandInset);
       plotGroup.appendChild(sdcSvgElement('path', {
-        d: intensityBandPath(intensityBandInnerFloorAt, intensityBandInnerTopAt),
+        d: intensityBandPath(intensityBandLowerAt, intensityBandUpperAt),
         fill: 'url(#sdcFrequencyColorGradient)',
         filter: 'url(#sdcIntensityBandBlur)'
       }));
@@ -2530,7 +2535,7 @@
       if (andanteSubEl) {
         andanteSubEl.textContent =
           `${Math.round(SDC.andanteEasyFactor * 100)}% of SDC, ` +
-          `${SDC.andanteShortMultiplier}\u00d7 presto ~ ${SDC.andanteLongMultiplier}\u00d7 allegro`;
+          `${SDC.andanteShortMultiplier}\u00d7 allegro ~ ${SDC.andanteLongMultiplier}\u00d7 allegro`;
       }
 
       renderSDCMethodNote(method);
