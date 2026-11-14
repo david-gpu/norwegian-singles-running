@@ -567,7 +567,6 @@
     <div class="metric-row">
       <div>
         <div class="metric-label">Estimated VO2max (VDOT)</div>
-        <div class="metric-sublabel">For display / reference only</div>
       </div>
       <div class="metric-value"><span class="badge" id="dispVdot">0.0</span></div>
     </div>
@@ -638,7 +637,7 @@
       <div class="metric-value" id="paceAllegro">--:-- /km</div>
     </div>
 
-    <div class="metric-row" id="rowAndante">
+    <div class="metric-row sdc-row-hidden" id="rowAndante">
       <div>
         <div class="metric-label" id="labelAndante"></div>
         <div class="metric-sublabel" id="subAndante"></div>
@@ -698,7 +697,7 @@
 
   <!-- ===================== SECTION 4: SPEED DURATION CURVE ===================== -->
   <section class="sdc-section">
-    <div class="section-heading">4 &middot; Speed Duration Curve <span class="sdc-weather-note">&middot; training weather <span class="sdc-weather-note" id="sdcMethodNote"></span></span></div>
+    <div class="section-heading">4 &middot; Speed Duration Curve</div>
     <div class="card sdc-card">
       <div class="sdc-controls">
         <div class="input-group no-margin">
@@ -820,10 +819,12 @@
     //     with a fallback.
     //
     //   andante is deliberately NOT a method tempo. It is universal
-    //   (identical maths for either method), shown as a range in section 2
-    //   and drawn as a slanted ellipse in section 4, so it lives in
-    //   ANDANTE_TEMPO and in the model's own andante object, completely
-    //   independent of the selection.
+    //   (identical maths for either method), so it lives in ANDANTE_TEMPO and
+    //   in the model's own andante object, completely independent of the
+    //   selection. Its output is hidden, in section 2 and section 4 alike,
+    //   and kept only in case ("pace"): neither Bakken nor Copeland derive
+    //   easy paces from the SDC, and while the range's durations land very
+    //   broadly in the right ballpark, its intensities were most likely wrong.
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
       tempos: [
@@ -1293,6 +1294,10 @@
     //   than kept as a second copy of the same number.
     SDC_FREQUENCY_COLOR.cautionLead = SDC.arrow2RightOffsetMinutes;
 
+    //   The andante ellipse is hidden from the plot on purpose; the model still
+    //   computes model.andante, so flipping this back to true restores it.
+    const SHOW_ANDANTE_ELLIPSE = false;
+
     const SDC_DEFAULTS = {
       dPrimeMeters: DEFAULT_INPUTS.sdcDPrimeMeters,
       tteMinutes: DEFAULT_INPUTS.sdcTTEMinutes,
@@ -1653,8 +1658,10 @@
     //   (long) end at andanteLongMultiplier x the allegro circle's duration,
     //   with the anaerobic contribution assumed zero. Both multipliers are
     //   applied to the method's own extensive-phase circles, so the range
-    //   tracks the training targets rather than TTE. Section 4 draws this as
-    //   the slanted ellipse that hugs the SDC.
+    //   tracks the training targets rather than TTE. Section 4 would draw this
+    //   as the slanted ellipse that hugs the SDC, but it is kept in case: the
+    //   methods do not pace easy running off the SDC, and the intensities are
+    //   most likely wrong.
     function buildAndante(csValue, inputs, circles) {
       const durationOf = tempo => {
         const circle = circles.find(c => c.tempo === tempo);
@@ -2125,7 +2132,7 @@
       //   because the range speeds are taken from the same decayed aerobic
       //   line the curve follows. It sits over the curve and under the
       //   training circles.
-      if (model.andante) {
+      if (SHOW_ANDANTE_ELLIPSE && model.andante) {
         const shortT = model.andante.shortDurationMin;
         const longT = model.andante.longDurationMin;
         const x1 = xScale(shortT);
@@ -2443,7 +2450,7 @@
     // invalid time trial, or a curve that cannot be fitted — every output is
     // reset to a unit-aware placeholder, hidden rows included, and the plot
     // shows a plain-language message instead. The method chrome (labels,
-    // heading, toggle visibility) is written before any validity guard in
+    // toggle visibility) is written before any validity guard in
     // recalculate(), so no stale text survives a method switch.
     function resetOutputFields() {
       const { units, style } = getUnitPrefs();
@@ -2474,14 +2481,11 @@
       });
     }
 
-    //   Section 4's heading carries two things the plot itself does not decide:
-    //   the method label and whether the phase-arrow toggle exists. Both are
-    //   written on every pass, before any validity guard, so switching methods
-    //   never leaves a stale label, a stale heading or an orphaned toggle.
+    //   Section 4's heading no longer carries the method label, so this now
+    //   only sets whether the phase-arrow toggle exists. It is written on
+    //   every pass, before any validity guard, so switching methods never
+    //   leaves an orphaned toggle.
     function renderSDCMethodNote(method) {
-      const methodNote = document.getElementById('sdcMethodNote');
-      if (methodNote) methodNote.textContent = method.label;
-
       const phasesToggle = document.querySelector('.sdc-toggle');
       if (phasesToggle) phasesToggle.classList.toggle('sdc-toggle-hidden', !method.phaseArrows);
     }
@@ -2527,8 +2531,9 @@
         if (subEl) subEl.textContent = sub;
       });
 
-      // andante is universal, so its row is always shown and never depends on
-      // the method's tempo list.
+      // andante is universal, so its row never depends on the method's tempo
+      // list; the row is hidden (see sdc-row-hidden), and its writers run
+      // regardless so the row is correct if it is ever shown again.
       const andanteLabelEl = document.getElementById('labelAndante');
       const andanteSubEl = document.getElementById('subAndante');
       if (andanteLabelEl) andanteLabelEl.textContent = ANDANTE_TEMPO.label;
