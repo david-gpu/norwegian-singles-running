@@ -740,7 +740,7 @@
     // and corrupted storage falls back silently to DEFAULT_INPUTS. Bumping
     // the version deliberately retires the pre-unit-suffixed ids, so an old
     // key cannot repopulate an input that no longer exists.
-    const STORAGE_KEY = 'running_calc_inputs_v16';
+    const STORAGE_KEY = 'running_calc_inputs_v17';
 
     // =====================================================================
     // DEFAULT INPUTS
@@ -819,12 +819,14 @@
     //     are provisional placeholders; the code tolerates a missing label
     //     with a fallback.
     //
-    //   andante is NOT a method tempo. Each method supplies its own andante
-    //   rules through buildAndante, but the row and the model's andante object
-    //   are shared across methods. andanteVisible shows the row (and the SDC
-    //   ellipse); Bakken & Copeland show it because both authors prescribe
-    //   easy running, and Daniels because E is a first-class pace. Cusick &
-    //   Sola keep it hidden.
+    //   andante is NOT a method tempo. All three methods share the universal
+    //   easy tempo: the row and the model's andante object are common, and the
+    //   speed comes from buildAndante. Bakken & Copeland and Cusick & Sola use
+    //   the same CS-based computation (and thereby the same label and
+    //   subtitle); Daniels supplies its own VDOT-based rules. andanteVisible
+    //   shows the row and the SDC ellipse; every method shows it, Bakken &
+    //   Copeland and Cusick & Sola because easy running is a basic pace and
+    //   Daniels because E is a first-class pace.
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
       andanteVisible: true,
@@ -841,6 +843,7 @@
     const CUSICK_SOLA = {
       label: 'Cusick & Sola',
       phaseArrows: true,
+      andanteVisible: true,
       tempos: [
         { tempo: 'prestissimo', speedFactor: 1.00, label: 'Intensive Aerobic' },
         { tempo: 'presto',      speedFactor: 0.95, label: 'TBD: 3min / 60s Sub-Threshold' },
@@ -1338,7 +1341,7 @@
     //   SDC.arrow2RightOffsetMinutes below, not restated here.
     //   The green-yellow anchor is a multiple of allegro. Safe green starts at
     //   andante's own fast end instead, resolved from the same buildAndante
-    //   values the ellipse is drawn from (TTE for Bakken & Copeland), so the
+    //   values the ellipse is drawn from (TTE for the CS methods), so the
     //   band's safe end and the ellipse always agree about where easy running
     //   begins.
     const SDC_FREQUENCY_COLOR = {
@@ -1381,13 +1384,15 @@
       //   fast end of Daniels' E band to approximate it with CS as the anchor:
       //   Daniels' 62~79% of VDOT speed works out to ~67~86% of CS, and a
       //   single parallel slope cannot span that full width, so 0.79 centres
-      //   Bakken on Daniels' E rather than copying its slow 67% end.
+      //   the ellipse on Daniels' E rather than copying its slow 67% end.
+      //   Cusick & Sola reuse this value so their easy pace matches Bakken's.
       andanteLongTteFactor: 1.5,
       andanteLeftCsFraction: 0.79,
       //   The minor axis, a cosmetic thickness in pixels drawn perpendicular to
-      //   the long axis (so it is weather- and CS-independent), chosen to match
-      //   the previous ~10%-of-CS band. Shared by every method's ellipse.
-      andanteEllipseHalfWidth: 14,
+      //   the long axis (so it is weather- and CS-independent): deliberately
+      //   slim, so the long axis reads clearly as a narrow easy-run band.
+      //   Shared by every method's ellipse.
+      andanteEllipseHalfWidth: 6,
       trainingCircleRadius: 5,
       intensityBandBlurRadius: 4,
       trainingCircleMinRatio: 1.001,
@@ -1404,9 +1409,9 @@
     //   than kept as a second copy of the same number.
     SDC_FREQUENCY_COLOR.cautionLead = SDC.arrow2RightOffsetMinutes;
 
-    //   Methods that hide andante (Cusick & Sola) draw no ellipse; methods that
-    //   show it (Bakken & Copeland, Daniels) do. This switch forces the ellipse
-    //   on for every method when testing, regardless of andanteVisible.
+    //   Methods show andante through andanteVisible (Bakken & Copeland,
+    //   Cusick & Sola, Daniels). This switch forces the ellipse on for every
+    //   method when testing, regardless of andanteVisible.
     const SHOW_ANDANTE_ELLIPSE = false;
 
     const SDC_DEFAULTS = {
@@ -1690,7 +1695,8 @@
     //   and there is no shared function with per-flag branching.
     //   andante is NOT part of the tempo loop: it is computed once from CS and
     //   the athlete parameters by buildAndante, whose range ends differ by
-    //   method (Bakken & Copeland use TTE and 1.5 x TTE on the curve).
+    //   method (Daniels use its E range; Bakken & Copeland and Cusick & Sola
+    //   share TTE and 1.5 x TTE on the curve).
     //   The inputs are section 4's D'/TTE/decay; the layout (circles, phase
     //   arrows) follows the selected training method.
     function buildTrainingModel({ idealTtSec, ttDistanceMeters, idealVdot, woHeatFactor, method }) {
@@ -1777,26 +1783,24 @@
     }
 
     //   The easy tempo. Its *speeds* and *durations* differ by source:
-    //     - Bakken & Copeland: easy running lasts TTE to 1.5 x TTE. The
-    //       ellipse's long axis runs corner-to-corner: its left corner is
-    //       (TTE, andanteLeftCsFraction x CS), and its right corner (1.5 x TTE)
-    //       keeps that speed minus the curve's own drop over the span, so the
-    //       axis is parallel to the SDC's post-TTE branch. The minor axis is a
-    //       constant pixel thickness (see SDC.andanteEllipseHalfWidth).
-    //     - Cusick & Sola (hidden): speeds are a slice of the SDC scaled by
-    //       SDC_FREQUENCY_COLOR.bandCenterAtTTEPct, with the duration span
-    //       tracking the method's own extensive-phase circles. Neither author
-    //       prescribes easy running, so the row stays hidden; the maths is kept
-    //       correct in case it is ever shown.
     //     - Daniels (andanteSource 'vdot'): speeds are Daniels' E range, a fixed
     //       fraction of VDOT velocity (see danielsZoneSpeed), shown because E is
     //       a first-class Daniels pace. The duration span is a realistic easy
     //       band (TTE..1.5 x TTE), since Daniels' E is a speed range, not a
     //       multiple of marathon-pace duration.
+    //     - Every other method (Bakken & Copeland, Cusick & Sola): easy running
+    //       lasts TTE to 1.5 x TTE. The ellipse's long axis runs
+    //       corner-to-corner: its left corner is (TTE, andanteLeftCsFraction x
+    //       CS), and its right corner (1.5 x TTE) keeps that speed minus the
+    //       curve's own drop over the span, so the axis is parallel to the
+    //       SDC's post-TTE branch. The minor axis is a constant pixel thickness
+    //       (see SDC.andanteEllipseHalfWidth). Cusick & Sola share this
+    //       computation verbatim, so their easy pace, label and subtitle are
+    //       exactly Bakken & Copeland's.
     //   speedKmh is the fast (higher-velocity) end and longSpeedKmh the slow
-    //   end, matching formatVelocityRange's fast/slow argument order. For
-    //   Bakken & Copeland the left corner (at TTE) is the fast end, because the
-    //   curve falls past TTE.
+    //   end, matching formatVelocityRange's fast/slow argument order. For the
+    //   CS branch the left corner (at TTE) is the fast end, because the curve
+    //   falls past TTE.
     function buildAndante(csValue, inputs, circles, method, idealVdot, woHeatFactor) {
       if (method && method.andanteSource === 'vdot') {
         const fastKmh = danielsZoneSpeed(idealVdot, 'easyFast') * (60 / 1000) / woHeatFactor;
@@ -1809,38 +1813,21 @@
         };
       }
 
-      if (method === BAKKEN_COPELAND) {
-        const curveSpeedAt = t => sdcSpeedAt(
-          t, csValue, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
-        const shortDurationMin = inputs.tteMinutes;
-        const longDurationMin = SDC.andanteLongTteFactor * inputs.tteMinutes;
-        //   The long axis runs corner-to-corner: the left corner sits at
-        //   (TTE, andanteLeftCsFraction x CS), and the right corner keeps that speed plus the
-        //   curve's own drop over the span, so the axis is parallel to the
-        //   SDC's post-TTE branch. The curve falls past TTE, so the left corner
-        //   is the faster end and the right corner the slower one.
-        const sdcSlope = (curveSpeedAt(longDurationMin) - curveSpeedAt(shortDurationMin)) /
-          (longDurationMin - shortDurationMin);
-        const speedKmh = SDC.andanteLeftCsFraction * csValue;
-        return {
-          speedKmh,
-          longSpeedKmh: speedKmh + (longDurationMin - shortDurationMin) * sdcSlope,
-          shortDurationMin,
-          longDurationMin
-        };
-      }
-
-      const durationOf = tempo => {
-        const circle = circles.find(c => c.tempo === tempo);
-        return circle ? circle.durationMin : inputs.tteMinutes;
-      };
-      const shortDurationMin = durationOf('allegro');
-      const longDurationMin = SDC.andanteLongTteFactor * durationOf('allegro');
-      const speedAt = t => SDC_FREQUENCY_COLOR.bandCenterAtTTEPct * csValue *
-        sdcAerobicFactor(t, inputs.tteMinutes, inputs.decayFraction);
+      const curveSpeedAt = t => sdcSpeedAt(
+        t, csValue, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
+      const shortDurationMin = inputs.tteMinutes;
+      const longDurationMin = SDC.andanteLongTteFactor * inputs.tteMinutes;
+      //   The long axis runs corner-to-corner: the left corner sits at
+      //   (TTE, andanteLeftCsFraction x CS), and the right corner keeps that speed plus the
+      //   curve's own drop over the span, so the axis is parallel to the
+      //   SDC's post-TTE branch. The curve falls past TTE, so the left corner
+      //   is the faster end and the right corner the slower one.
+      const sdcSlope = (curveSpeedAt(longDurationMin) - curveSpeedAt(shortDurationMin)) /
+        (longDurationMin - shortDurationMin);
+      const speedKmh = SDC.andanteLeftCsFraction * csValue;
       return {
-        speedKmh: speedAt(shortDurationMin),
-        longSpeedKmh: speedAt(longDurationMin),
+        speedKmh,
+        longSpeedKmh: speedKmh + (longDurationMin - shortDurationMin) * sdcSlope,
         shortDurationMin,
         longDurationMin
       };
@@ -2295,14 +2282,14 @@
 
       //   andante: the easy tempo, drawn as a slanted ellipse whose long axis
       //   runs corner-to-corner between its two range ends (specified in
-      //   buildAndante). For Bakken & Copeland the left corner is
-      //   (TTE, andanteLeftCsFraction x CS) and the right corner (1.5 x TTE) is
-      //   placed parallel to the SDC; for Daniels the ends are the E range. Either way the
-      //   tilt matches the curve's post-TTE inclination. The minor axis is a
-      //   constant pixel thickness, drawn perpendicular to the long axis. It
-      //   sits over the curve and under the training circles. It is drawn when
-      //   the method shows andante (Bakken & Copeland, Daniels) or when the
-      //   global switch is on; Cusick keeps it hidden.
+      //   buildAndante). For Bakken & Copeland and Cusick & Sola the left
+      //   corner is (TTE, andanteLeftCsFraction x CS) and the right corner
+      //   (1.5 x TTE) is placed parallel to the SDC; for Daniels the ends are
+      //   the E range. Either way the tilt matches the curve's post-TTE
+      //   inclination. The minor axis is a constant pixel thickness, drawn
+      //   perpendicular to the long axis. It sits over the curve and under the
+      //   training circles. It is drawn when the method shows andante (all
+      //   methods do) or when the global switch forces it on.
       if ((SHOW_ANDANTE_ELLIPSE || method.andanteVisible) && model.andante) {
         const shortT = model.andante.shortDurationMin;
         const longT = model.andante.longDurationMin;
@@ -2714,9 +2701,10 @@
         if (subEl) subEl.textContent = sub;
       });
 
-      // andante's row is shown for methods that pace easy running (Bakken &
-      // Copeland, Daniels); Cusick & Sola keep it hidden (see sdc-row-hidden)
-      // but its text is still written so it is correct if ever shown again.
+      // andante's row is shown for every method (andanteVisible). Its label is
+      // shared; its subtitle comes from the method's andante source: Daniels
+      // reports the E range in VDOT terms, the CS methods report the range
+      // ends as a percentage of CS.
       const andanteRowEl = document.getElementById(tempoElementId('row', 'andante'));
       const andanteLabelEl = document.getElementById('labelAndante');
       const andanteSubEl = document.getElementById('subAndante');
