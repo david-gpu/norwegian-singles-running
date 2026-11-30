@@ -850,13 +850,12 @@
     };
 
     //   Daniels: every speed comes from Daniels' own VDOT model, not from CS.
-    //   Each tempo names the zone whose VDOT velocity anchor is its speed (see
-    //   danielsZoneSpeed); the SDC then gives it a duration exactly as it does
-    //   for Bakken. T is pegged to the same point as presto and I to the same
-    //   point as prestissimo (the user's fixed mapping), M takes allegro, and
-    //   vivace is not part of this model (R and FR are intentionally omitted).
-    //   andanteSource is 'vdot' so buildAndante ranges E off Daniels, and
-    //   andanteVisible shows that row, as Bakken & Copeland also do.
+    //   Each tempo names the zone whose fixed percentage of VDOT velocity is
+    //   its speed (see danielsZoneSpeed); the SDC then gives it a duration
+    //   exactly as it does for Bakken. I takes prestissimo, T takes presto, M
+    //   takes allegro, and vivace is not part of this model (R and FR are
+    //   intentionally omitted). andanteSource is 'vdot' so buildAndante ranges
+    //   E off Daniels, and andanteVisible shows that row.
     const DANIELS = {
       label: 'Daniels',
       andanteSource: 'vdot',
@@ -1007,55 +1006,47 @@
       return (-b + Math.sqrt(discriminant)) / (2 * a);
     }
 
-    //   DANIELS ZONE SPEEDS. Daniels' training paces are single percentages of
-    //   VDOT velocity; the percentage maps to a duration via the same
-    //   %VO2max-vs-duration curve, so each zone is expressed here as the race
-    //   duration whose sustainable velocity equals that percentage. All four
-    //   zones use vdotVelocityForDuration, keeping Daniels internally
-    //   consistent (no percentage-of-velocity shortcut, no full-race solve).
-    //   The anchors match the Bakken tempo anchors so Daniels' T and I land on
-    //   the same points as presto and prestissimo (the fixed mapping):
-    //     interval  ~ I  -> 25 min  (prestissimo anchor)
-    //     threshold ~ T  -> 60 min  (presto anchor)
-    //     marathon  ~ M  -> 150 min (allegro anchor)
-    //   The duration anchors yield percentMax of about 0.940 (25 min),
-    //   0.888 (60 min) and 0.828 (150 min), i.e. the speeds are ~94%, ~89%
-    //   and ~83% of VDOT velocity. The 60/150-min fractions sit within ~1% of
-    //   Daniels' canonical T (~88%) and M (~84%); the 25-min I lands at ~94%,
-    //   a touch slower than Daniels' ~97.5% I, because a 25-minute *race* is
-    //   slightly slower than a Daniels interval. It is kept at 25 min so I
-    //   coincides with prestissimo, per the fixed mapping.
-    //   Returns metres per minute.
-    const DANIELS_ZONE_MINUTES = {
-      interval: 25,
-      threshold: 60,
-      marathon: 150
+    //   DANIELS ZONE SPEEDS. Each training velocity comes from the Daniels
+    //   velocity quadratic, evaluated at a target of VDOT times an effort
+    //   fraction:
+    //     velocity(x) = 29.54 + 5.000663 x - 0.007546 x^2   (m/min),
+    //   with the zone effort fractions below. The velocity is computed by
+    //   feeding VDOT*effort into that quadratic rather than scaling a fixed
+    //   reference velocity. danielsVdotVelocity (velocity at VO2 = VDOT) is
+    //   kept only as the reference the sublabel divides by, so it reports the
+    //   *effective* percentage of VDOT velocity rather than the nominal effort
+    //   fraction.
+    const DANIELS_EASY_FAST_EFFORT = 0.70;
+    const DANIELS_EASY_SLOW_EFFORT = 0.62;
+    const DANIELS_ZONE_EFFORT = {
+      threshold: 0.88,
+      interval: 0.975
     };
-    //   Daniels' E pace is a range over a fixed fraction of VDOT velocity.
-    //   The fastest easy run is the higher fraction, the slowest the lower one,
-    //   matching formatVelocityRange's fastMPerMin / slowMPerMin argument
-    //   order. NOTE: these fractions are taken against the max VDOT velocity
-    //   (danielsVdotVelocity), which makes the resulting band read slower than
-    //   Daniels' published E tables (which reference race pace, not max
-    //   velocity). Percentages and/or reference are the calibration knob if the
-    //   E band needs to match the book more closely.
-    const DANIELS_EASY_FAST_PCT = 0.79;
-    const DANIELS_EASY_SLOW_PCT = 0.62;
+
+    //   Daniels velocity quadratic, m/min.
+    function danielsPaceVelocity(target) {
+      return 29.54 + (5.000663 * target) - (0.007546 * Math.pow(target, 2));
+    }
 
     //   Daniels easy-run duration span for the section-4 ellipse: a realistic
     //   easy-run band (fast end = shorter run, slow end = longer run), anchored
     //   on time-to-exhaustion rather than a multiple of the marathon-pace
-    //   duration, because Daniels' E is a speed range, not a duration. Copeland's
-    //   tables put easy sessions at roughly TTE to 1.5 x TTE.
+    //   duration, because Daniels' E is a speed range, not a duration. Easy
+    //   sessions run at roughly TTE to 1.5 x TTE.
     const DANIELS_EASY_TTE_FACTOR_MIN = 1.0;
     const DANIELS_EASY_TTE_FACTOR_MAX = 1.5;
 
-    //   The velocity Daniels calls "VDOT velocity": the speed a runner of this
-    //   VDOT holds at max effort, i.e. the velocity whose VO2 equals the full
-    //   VDOT (percentMax = 1). The E fractions below are taken against this
-    //   reference. This is the standard VDOT-table basis for E pace; the
-    //   published site does not expose an E calculation directly, so this is
-    //   the interpretation used here.
+    //   Representative SESSION durations for Daniels' tempo circles, using
+    //   Daniels' own prescriptions rather than an exhaustion duration. Training
+    //   is never run to exhaustion, so these place each circle at the length of
+    //   the workout Daniels prescribes, not on the SDC. I is the midpoint of his
+    //   3-5 min intervals; M is a typical marathon-pace run. T uses TTE.
+    const DANIELS_INTERVAL_MIN = 4;
+    const DANIELS_MARATHON_MIN = 60;
+
+    //   The velocity at VO2 = VDOT, used only as the reference the section-2
+    //   sublabel divides each Daniels speed by (so "X% of VDOT speed" is the
+    //   effective percentage). Not used to compute the paces themselves.
     function danielsVdotVelocity(idealVdot) {
       if (!idealVdot || idealVdot <= 0) return 0;
       const a = 0.000104;
@@ -1066,28 +1057,28 @@
       return (-b + Math.sqrt(discriminant)) / (2 * a);
     }
 
+    //   Marathon velocity: a flat fraction of VDOT velocity (vVO2max). M does
+    //   not need a race-time solve; it sits at ~84% of vVO2max across the VDOT
+    //   range.
+    const DANIELS_MARATHON_PCT = 0.84;
+
     function danielsZoneSpeed(idealVdot, zone) {
       if (!idealVdot || idealVdot <= 0) return 0;
-      if (zone === 'easyFast' || zone === 'easySlow') {
-        const pct = zone === 'easyFast' ? DANIELS_EASY_FAST_PCT : DANIELS_EASY_SLOW_PCT;
-        return danielsVdotVelocity(idealVdot) * pct;
-      }
-      const minutes = DANIELS_ZONE_MINUTES[zone];
-      if (!minutes) return 0;
-      return vdotVelocityForDuration(idealVdot, minutes);
+      if (zone === 'easyFast') return danielsPaceVelocity(idealVdot * DANIELS_EASY_FAST_EFFORT);
+      if (zone === 'easySlow') return danielsPaceVelocity(idealVdot * DANIELS_EASY_SLOW_EFFORT);
+      if (zone === 'marathon') return danielsVdotVelocity(idealVdot) * DANIELS_MARATHON_PCT;
+      const effort = DANIELS_ZONE_EFFORT[zone];
+      if (effort === undefined) return 0;
+      return danielsPaceVelocity(idealVdot * effort);
     }
 
-    //   The fraction of VDOT velocity a Daniels zone sits at, for the
-    //   section-2 sublabel. T/I/M come straight from the %VO2max curve at
-    //   their anchor duration (the same percentMax the speed uses); the E ends
-    //   are the constants. Returns a percentage number (e.g. 88.8).
-    function danielsZonePct(zone) {
-      if (zone === 'easyFast') return DANIELS_EASY_FAST_PCT * 100;
-      if (zone === 'easySlow') return DANIELS_EASY_SLOW_PCT * 100;
-      const minutes = DANIELS_ZONE_MINUTES[zone];
-      if (!minutes) return 0;
-      return (0.8 + (0.1894393 * Math.exp(-0.012778 * minutes)) +
-              (0.2989558 * Math.exp(-0.1932605 * minutes))) * 100;
+    //   The effective percentage of VDOT velocity a Daniels zone sits at, for
+    //   the section-2 sublabel (zoneSpeed / velocity-at-VO2=VDOT). Returns a
+    //   percentage number (e.g. 98).
+    function danielsZonePct(idealVdot, zone) {
+      const ref = danielsVdotVelocity(idealVdot);
+      if (!(ref > 0)) return 0;
+      return (danielsZoneSpeed(idealVdot, zone) / ref) * 100;
     }
 
     //   DEBUG REFERENCE ONLY: the Riegel prediction section 3 used before the
@@ -1758,10 +1749,20 @@
 
       //   Durations are the ratio-placed curve duration for every tempo except
       //   prestissimo, which has its own anchor: Bakken's fixed session anchor
-      //   (SDC.prestissimoMinutes), Cusick's arrow-2 centre.
-      const rowDuration = (row, speed) => (row.tempo === 'prestissimo')
-        ? (isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes)
-        : curveDurationOf(speed) / ratio;
+      //   (SDC.prestissimoMinutes), Cusick's arrow-2 centre. Daniels places each
+      //   tempo at its prescribed session length instead (I 4 min, T TTE,
+      //   M 60 min): training is not run to exhaustion, so the circle sits at
+      //   the workout duration, not on the SDC.
+      const rowDuration = (row, speed) => {
+        if (isDaniels) {
+          if (row.tempo === 'prestissimo') return DANIELS_INTERVAL_MIN;
+          if (row.tempo === 'allegro') return DANIELS_MARATHON_MIN;
+          return inputs.tteMinutes; // presto (threshold)
+        }
+        return (row.tempo === 'prestissimo')
+          ? (isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes)
+          : curveDurationOf(speed) / ratio;
+      };
 
       model.circles = method.tempos.map((row, i) => ({
         tempo: row.tempo,
@@ -2677,6 +2678,15 @@
         : DEFAULT_TRAINING_METHOD;
       const method = TRAINING_METHODS[methodKey];
 
+      // The VDOT shown and used by section 2's subtitles depends only on the
+      // time trial and its weather, so it is resolved here, before the label
+      // block below reads it. The workout weather is derived later.
+      const ttTimeSec = (ttHours * 3600) + (ttMinutes * 60) + ttSeconds;
+      const ttWbgt = calculateWBGT(ttTempCelsius, ttDewPtCelsius, ttSolar);
+      const ttHeatFactor = getHeatFactor(ttWbgt);
+      const idealTtSec = ttTimeSec > 0 ? ttTimeSec / ttHeatFactor : 0;
+      const idealVdot = calculateVDOT(ttDistanceMeters, idealTtSec);
+
       // The section-2 labels and sublabels: this is their only writer (the
       // HTML holds them empty); see the DEGRADED STATES note above
       // resetOutputFields for why this runs before any validity guard.
@@ -2695,7 +2705,7 @@
         const sub = !row
           ? ''
           : row.zone !== undefined
-            ? `${({ interval: 'I', threshold: 'T', marathon: 'M' })[row.zone]}-Pace: ${Math.round(danielsZonePct(row.zone))}% of VDOT speed`
+            ? `${({ interval: 'I', threshold: 'T', marathon: 'M' })[row.zone]}-Pace: ${Math.round(danielsZonePct(idealVdot, row.zone))}% of VDOT speed`
             : row.raceMinutes !== undefined
               ? `${row.raceMinutes}-Minute Race Pace`
               : `${Math.round(row.speedFactor * 100)}% of CS`;
@@ -2714,11 +2724,10 @@
         andanteRowEl.classList.toggle('sdc-row-hidden', !method.andanteVisible);
       }
       if (andanteLabelEl) andanteLabelEl.textContent = ANDANTE_TEMPO.label;
-      if (andanteSubEl) {
-        andanteSubEl.textContent = method.andanteSource === 'vdot'
-          ? `E-pace: ${Math.round(DANIELS_EASY_SLOW_PCT * 100)}~`
-            + `${Math.round(DANIELS_EASY_FAST_PCT * 100)}% of VDOT speed`
-          : `Easy band: TTE ~ ${SDC.andanteLongTteFactor}\u00d7 TTE`;
+      if (andanteSubEl && method.andanteSource === 'vdot') {
+        andanteSubEl.textContent =
+          `E-pace: ${Math.round(danielsZonePct(idealVdot, 'easySlow'))}~`
+          + `${Math.round(danielsZonePct(idealVdot, 'easyFast'))}% of VDOT speed`;
       }
 
       renderSDCMethodNote(method);
@@ -2727,24 +2736,14 @@
       const woDewPtCelsius = getNum('woDewPtCelsius', DEFAULT_INPUTS.woDewPtCelsius);
       const woSolar = document.getElementById('woSolar').value;
 
-      const ttTimeSec = (ttHours * 3600) + (ttMinutes * 60) + ttSeconds;
-
-      // Two weathers, one pipeline: the race-day weather divides back out of
-      // the time trial to give the ideal performance and VDOT; the workout
-      // weather then re-slows the ideal time for the session. Sections 2, 3
-      // and 4 are all expressed in the workout weather, and that is
-      // deliberate: buildTrainingModel absorbs the workout factor into CS,
-      // and section 3's estimates are read straight off that curve, so they
-      // answer "what could I race in these conditions", matching the
-      // section 2 label in the UI.
-      const ttWbgt = calculateWBGT(ttTempCelsius, ttDewPtCelsius, ttSolar);
-      const ttHeatFactor = getHeatFactor(ttWbgt);
-
+      // Two weathers, one pipeline: the race-day weather above divides back
+      // out of the time trial to give the ideal performance and VDOT; the
+      // workout weather here then re-slows the ideal time for the session.
+      // Sections 2, 3 and 4 are all expressed in the workout weather:
+      // buildTrainingModel absorbs the workout factor into CS, and section 3's
+      // estimates are read straight off that curve.
       const woWbgt = calculateWBGT(woTempCelsius, woDewPtCelsius, woSolar);
       const woHeatFactor = getHeatFactor(woWbgt);
-
-      const idealTtSec = ttTimeSec > 0 ? ttTimeSec / ttHeatFactor : 0;
-      const idealVdot = calculateVDOT(ttDistanceMeters, idealTtSec);
 
       document.getElementById('dispTtWbgt').textContent = `${Math.round(ttWbgt)}`;
       const ttPenaltyPct = ((ttHeatFactor - 1.0) * 100).toFixed(1);
@@ -2785,6 +2784,17 @@
       });
       document.getElementById(tempoElementId('pace', ANDANTE_TEMPO.tempo)).textContent =
         formatVelocityRange(model.andante.speedKmh * 1000 / 60, model.andante.longSpeedKmh * 1000 / 60, 1.0);
+
+      // The andante speed is a range for the CS-based methods (Bakken &
+      // Copeland, Cusick & Sola), so its subtitle reports both ends as a
+      // percentage of CS (slow end first, matching the range's display order).
+      // Daniels' subtitle is VDOT-based and already set above.
+      if (andanteSubEl && method.andanteSource !== 'vdot' && model.cs > 0) {
+        const fastPct = (model.andante.speedKmh / model.cs) * 100;
+        const slowPct = (model.andante.longSpeedKmh / model.cs) * 100;
+        andanteSubEl.textContent =
+          `E-pace: ${Math.round(slowPct)}~${Math.round(fastPct)}% of CS`;
+      }
 
       // 2. Race Time Estimates: read off the SDC as the constant pace held
       //    for the whole race (D = v(T)·T; sdcRaceTimeMinutes). CS already
