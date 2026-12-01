@@ -801,13 +801,14 @@
     //   * Bakken & Copeland: intensities are Daniels/VDOT race paces pegged
     //     to each rep length by its race duration. Sources: Marius Bakken,
     //     "The Norwegian Method Applied" and James Copeland, "Norwegian
-    //     Singles Method". The shortest session is deliberately anchored at
-    //     SDC.prestissimoMinutes rather than Copeland's own anchor, keeping
-    //     the 45s reps easier than the 3min reps; Bakken's session durations
-    //     are deliberately not modelled, because his book and his online
-    //     calculator disagree by too much to pick a single value. Neither
-    //     author prescribes circle durations; those come from the shared
-    //     circle logic in buildTrainingModel.
+    //     Singles Method". The shortest session stays anchored at
+    //     SDC.prestissimoMinutes, keeping the 45s reps easier than the 3min
+    //     reps. The other circles, the 3/6/10-min intervals, are placed at
+    //     TTE: Copeland's Table 2.8 anchors their TiZ around TTE (the easy
+    //     ellipse likewise spans TTE to 1.5 x TTE, except Copeland's long
+    //     run, which is about 1.5 x TTE). Bakken's session durations are
+    //     deliberately not modelled, because his book and his online
+    //     calculator disagree by too much to pick a single value.
     //
     //   * Cusick & Sola: intensities are fractions of the aerobic component
     //     CS. prestissimo is CS exactly and sits at the centre of intensive
@@ -1739,9 +1740,9 @@
 
       //   The extensive-phase circles sit at a fixed fraction of the curve's
       //   duration at their own speed; the fraction is anchored on presto,
-      //   which sits at TTE. Shared by both methods: it keeps every circle
+      //   which sits at TTE. Only Cusick & Sola uses it: it keeps every circle
       //   at the same relative effort under the curve, whatever the athlete
-      //   or the weather.
+      //   or the weather. Bakken & Copeland pins its intervals at TTE.
       const anchorIndex = Math.max(0, method.tempos.findIndex(row => row.tempo === 'presto'));
       const ratio = Math.max(SDC.trainingCircleMinRatio,
         curveDurationOf(speeds[anchorIndex]) / inputs.tteMinutes);
@@ -1755,19 +1756,22 @@
 
       //   Durations are the ratio-placed curve duration for every tempo except
       //   prestissimo, which has its own anchor: Bakken's fixed session anchor
-      //   (SDC.prestissimoMinutes), Cusick's arrow-2 centre. Daniels places each
-      //   tempo at its prescribed session length instead (I 4 min, T TTE,
-      //   M 60 min): training is not run to exhaustion, so the circle sits at
-      //   the workout duration, not on the SDC.
+      //   (SDC.prestissimoMinutes), Cusick's arrow-2 centre. Bakken & Copeland
+      //   places the 3/6/10-min intervals at TTE, matching Copeland's Table 2.8
+      //   TiZ anchor. Daniels places each tempo at its prescribed session
+      //   length instead (I 4 min, T TTE, M 60 min): training is not run to
+      //   exhaustion, so the circle sits at the workout duration, not on the
+      //   SDC.
       const rowDuration = (row, speed) => {
         if (isDaniels) {
           if (row.tempo === 'prestissimo') return DANIELS_INTERVAL_MIN;
           if (row.tempo === 'allegro') return DANIELS_MARATHON_MIN;
           return inputs.tteMinutes; // presto (threshold)
         }
-        return (row.tempo === 'prestissimo')
-          ? (isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes)
-          : curveDurationOf(speed) / ratio;
+        if (row.tempo === 'prestissimo') {
+          return isCusick ? arrow2CenterMinutes : SDC.prestissimoMinutes;
+        }
+        return isCusick ? curveDurationOf(speed) / ratio : inputs.tteMinutes;
       };
 
       model.circles = method.tempos.map((row, i) => ({
