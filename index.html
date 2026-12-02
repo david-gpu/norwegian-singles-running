@@ -801,14 +801,13 @@
     //   andante (easy running) is a tempo like the others: it has its own
     //   section-2 row and its own SDC ellipse. The row's label is shared
     //   (ANDANTE_TEMPO), but EACH SYSTEM COMPUTES ITS EASY PACE AND DURATION
-    //   ITS OWN WAY, from buildAndante: Bakken & Copeland and Cusick & Sola
-    //   take the CS branch with separate ANDANTE_GEOMETRY bands, and Daniels
-    //   takes the VDOT branch with its own E range. The CS methods' easy
-    //   bands are Daniels-derived backports (see the Bakken & Copeland
-    //   subsection): neither source prescribes easy running from CS, so the
-    //   SDC anchors its easy band on Daniels' E intensity instead. Each
-    //   subsection below states its system's andante rule; the ellipse
-    //   geometry itself lives in the ANDANTE_GEOMETRY comment.
+    //   ITS OWN WAY, from buildAndante: Bakken & Copeland takes the LT1
+    //   branch (andanteSource 'lt1', the LT1_FROM_CS prediction bounds),
+    //   Cusick & Sola takes the CS branch with its ANDANTE_GEOMETRY band,
+    //   and Daniels takes the VDOT branch with its own E range. Neither
+    //   Bakken & Copeland nor Cusick & Sola prescribes easy running from CS,
+    //   so each subsection below states its system's own andante rule; the
+    //   Cusick & Sola ellipse geometry lives in the ANDANTE_GEOMETRY comment.
     //
     //   -- Bakken & Copeland --
     //   Norwegian sub-threshold training, with every pace taken from
@@ -826,16 +825,17 @@
     //   session durations are deliberately not modelled, because his book
     //   and his online calculator disagree by too much to pick a single
     //   value.
-    //   andante: TTE to 1.5 x TTE (Copeland's long run is about 1.5 x TTE).
+    //   andante: an LT1-based easy band, NOT a pace either source prescribes.
     //   PROVENANCE: Bakken & Copeland do NOT prescribe easy running from CS
     //   — they prescribe a hard/easy VOLUME RATIO and easy running below
     //   70% of max heart rate, which the SDC cannot express (it has no HR
-    //   or volume axis). So the SDC backports Daniels' E intensity (62~70%
-    //   of VDOT effort) as a per-athlete fraction of CS: the fast end's
-    //   speed IS Daniels' E fast velocity for the athlete (computed in
-    //   buildAndante, reported as a "% of CS" diagnostic).
+    //   or volume axis). So the SDC estimates the moderate domain's ceiling
+    //   (LT1) from CS via LT1_FROM_CS and caps the band's fast end with the
+    //   90% one-sided prediction bound; the band then runs to 1.5 x TTE with
+    //   the curve's own drop (computed in buildAndante, reported as a
+    //   "% of CS" diagnostic).
     //   Sources: Marius Bakken, "The Norwegian Method Applied"; James Copeland,
-    //   "Norwegian Singles Method".
+    //   "Norwegian Singles Method"; Hunter et al. 2024 (see LT1_FROM_CS).
     //
     //   -- Cusick & Sola --
     //   Power-duration training with intensities as fractions of critical
@@ -877,6 +877,7 @@
     //   Reference: Jack Daniels, "Daniels' Running Formula", 4th edition (2021).
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
+      andanteSource: 'lt1',
       andanteVisible: true,
       tempos: [
         { tempo: 'prestissimo', raceMinutes: 25,  label: '45s / 15s Sub-Threshold' },
@@ -1449,15 +1450,14 @@
 
     //   The easy band's geometry, per CS-based source. Every band is drawn
     //   corner-to-corner, parallel to the SDC's post-TTE branch: its left
-    //   (short) corner is (shortTteFactor x TTE, fastCsFraction x CS) and its
-    //   right (long) corner keeps that speed plus the curve's own drop over
-    //   the span. The curve falls past TTE, so the short corner is the FASTER
-    //   end and the long corner the slower one.
+    //   (short) corner is (shortTteFactor x TTE, fast speed) and its right
+    //   (long) corner keeps that speed plus the curve's own drop over the
+    //   span. The curve falls past TTE, so the short corner is the FASTER end
+    //   and the long corner the slower one.
     //
-    //   * Bakken & Copeland carry no fastCsFraction: their fast corner's
-    //     speed is computed per athlete in buildAndante (a Daniels-E
-    //     backport; see the TRAINING METHODS provenance note).
-    //     shortTteFactor/longTteFactor keep the span's shape here.
+    //   * Bakken & Copeland run TTE to 1.5 x TTE (Copeland's long run is
+    //     about 1.5 x TTE). Their fast speed is not a geometric fraction:
+    //     buildAndante takes it from the LT1_FROM_CS model.
     //
     //   * Cusick & Sola run 1.5 x TTE to 3 x TTE at 56~75% of CS, matching
     //     Cusick et al's easy / endurance level (power advice for cyclists;
@@ -1474,10 +1474,35 @@
       cusick: { shortTteFactor: 1.5, longTteFactor: 3.0, fastCsFraction: 0.75 }
     };
 
-    //   Fallback for Bakken & Copeland's andante fast end when the athlete's
-    //   VDOT cannot yield a Daniels E velocity: a plain, named fraction of
-    //   CS instead of a silent magic number.
-    const ANDANTE_BAKKEN_FALLBACK_CS_FRACTION = 0.70;
+    //   LT1 (the moderate-heavy boundary, T1) as a function of CS, and the
+    //   one-sided prediction bound that fixes Bakken & Copeland's
+    //   easy-pace ("andante") fast end, which is then carried down the
+    //   curve. The regression is the lactate-T1 subgroup of Hunter et al.
+    //   2024, IJSPP 19:963-972, doi:10.1123/ijspp.2024-0101 (LT measures at
+    //   87.7% CS, 95% CI 86.2-89.3), with parameters as extracted by the
+    //   RunningWritings LT1 calculator (John J Davis, RunningWritings.com,
+    //   params v2026-09-02b):
+    //     lt1_ms = a_ms + b * cs_ms
+    //   A new runner's LT1 is then bounded below at 90% confidence:
+    //     easy_ms = lt1_ms - z90 * sqrt(v_cond_ms2 + se_pred(cs_ms)^2)
+    //   where se_pred^2 (the se_q quadratic) is the sampling SE^2 of the
+    //   fitted line itself, heteroscedastic in CS, and v_cond_ms2 is the
+    //   between-athlete predictive scatter of LT1 around the line for a
+    //   KNOWN CS. Davis's v_base_ms2 (0.23359128838) already includes
+    //   b^2 * sigma^2 from his 5K->CS regression step; section 4's CS comes
+    //   from its own CS/D' solve instead, so that term is subtracted here
+    //   and the CS is treated as exact:
+    //   0.23359128838 - 0.90135927585^2 * 0.050529800384^2.
+    //   z90 is the one-sided normal quantile for the band's fast end.
+    const LT1_FROM_CS = {
+      a_ms: -0.11490778836,
+      b: 0.90135927585,
+      v_cond_ms2: 0.2315168,
+      se_q0: 0.08756945848,
+      se_q1: -0.041837740213,
+      se_q2: 0.0054618238225,
+      z90: 1.2815515655
+    };
 
     //   The red-to-amber turn of the frequency colours is the intensive phase's
     //   left edge, so it is read from the arrow that draws that edge rather
@@ -1868,23 +1893,25 @@
     //       a first-class Daniels pace. The duration span is a realistic easy
     //       band (TTE..1.5 x TTE), since Daniels' E is a speed range, not a
     //       multiple of marathon-pace duration.
-    //     - Bakken & Copeland: the fast end's speed is a Daniels-E backport
-    //       rather than a CS constant (see the TRAINING METHODS provenance
-    //       note); the long end keeps that speed plus the curve's own drop
-    //       over the span.
+    //     - Bakken & Copeland (andanteSource 'lt1'): the fast end's speed is
+    //       the LT1_FROM_CS 90% prediction bound, anchored at TTE. The long
+    //       corner runs to 1.5 x TTE (ANDANTE_GEOMETRY.bakken) and keeps that
+    //       speed plus the curve's own drop over the span, so the ellipse is
+    //       parallel to the SDC's post-TTE branch.
     //     - Cusick & Sola: drawn from ANDANTE_GEOMETRY (1.5 x TTE to 3 x TTE
-    //       at 56~75% of CS).
-    //   The ellipse's long axis runs corner-to-corner: its left (short) corner
-    //   is (shortTteFactor x TTE, fastCsFraction x CS) and its right (long)
-    //   corner keeps that speed plus the curve's own drop over the span, so
-    //   the axis is parallel to the SDC's post-TTE branch. The minor axis is a
-    //   constant pixel thickness (see SDC.andanteEllipseHalfWidth).
-    //   speedKmh is the fast (higher-velocity) end and longSpeedKmh the slow
-    //   end, matching formatVelocityRange's fast/slow argument order. For the
-    //   CS branch the short corner is the fast end, because the curve falls
-    //   past TTE. fastCsFraction/slowCsFraction are returned as DIAGNOSTICS
-    //   for the section-2 "% of CS" subtitle (the workout factor cancels
-    //   there), not as model inputs.
+    //       at 56~75% of CS); the long corner keeps that speed plus the
+    //       curve's own drop over the span, so it too is parallel to the
+    //       post-TTE branch.
+    //   The minor axis is a constant pixel thickness (see
+    //   SDC.andanteEllipseHalfWidth). speedKmh is the fast (higher-velocity)
+    //   end and longSpeedKmh the slow end, matching formatVelocityRange's
+    //   fast/slow argument order; the curve falls past TTE, so the short
+    //   corner is always the fast end. fastCsFraction/slowCsFraction are
+    //   returned as DIAGNOSTICS for the section-2 "% of CS" subtitle (the
+    //   workout factor cancels there), not as model inputs. lt1Kmh (LT1
+    //   branch only) feeds the SDC tooltip's LT1 row; the LT1 branch
+    //   returns null instead of a degenerate band when the bound is not a
+    //   usable speed.
     function buildAndante(csValue, inputs, circles, method, idealVdot) {
       if (method && method.andanteSource === 'vdot') {
         const fastKmh = danielsZoneSpeed(idealVdot, 'easyFast') * (60 / 1000);
@@ -1897,9 +1924,45 @@
         };
       }
 
-      const geometry = method === CUSICK_SOLA ? ANDANTE_GEOMETRY.cusick : ANDANTE_GEOMETRY.bakken;
       const curveSpeedAt = t => sdcSpeedAt(
         t, csValue, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
+
+      if (method && method.andanteSource === 'lt1') {
+        //   The LT1_FROM_CS 90% prediction bound fixes the fast end (see the
+        //   LT1_FROM_CS provenance comment for the model and its variance).
+        //   The model is in m/s; csValue/curveSpeedAt are km/h, so convert
+        //   at the edges.
+        const p = LT1_FROM_CS;
+        const csMs = csValue / 3.6;
+        const lt1Ms = p.a_ms + p.b * csMs;
+        const sePredSq = p.se_q0 + p.se_q1 * csMs + p.se_q2 * csMs * csMs;
+        const sd = Math.sqrt(p.v_cond_ms2 + sePredSq);
+        const easy90Ms = lt1Ms - p.z90 * sd;
+        if (!Number.isFinite(easy90Ms) || !(easy90Ms > 0)) return null;
+        //   The fast corner sits at (TTE, easy90); the long corner runs to
+        //   1.5 x TTE and keeps that speed plus the curve's own drop over
+        //   the span, exactly as the Cusick & Sola band below, so the
+        //   ellipse stays parallel to the SDC's post-TTE branch.
+        const geometry = ANDANTE_GEOMETRY.bakken;
+        const shortDurationMin = geometry.shortTteFactor * inputs.tteMinutes;
+        const longDurationMin = geometry.longTteFactor * inputs.tteMinutes;
+        const sdcSlope = (curveSpeedAt(longDurationMin) - curveSpeedAt(shortDurationMin)) /
+          (longDurationMin - shortDurationMin);
+        const fastKmh = easy90Ms * 3.6;
+        const slowKmh = fastKmh + (longDurationMin - shortDurationMin) * sdcSlope;
+        return {
+          speedKmh: fastKmh,
+          longSpeedKmh: slowKmh,
+          fastCsFraction: fastKmh / csValue,
+          slowCsFraction: slowKmh / csValue,
+          shortDurationMin,
+          longDurationMin,
+          lt1Kmh: lt1Ms * 3.6
+        };
+      }
+
+      //   The remaining CS-geometry branch is Cusick & Sola only.
+      const geometry = ANDANTE_GEOMETRY.cusick;
       const shortDurationMin = geometry.shortTteFactor * inputs.tteMinutes;
       const longDurationMin = geometry.longTteFactor * inputs.tteMinutes;
       //   The long axis runs corner-to-corner: the short corner sits at
@@ -1910,15 +1973,7 @@
       //   slower one.
       const sdcSlope = (curveSpeedAt(longDurationMin) - curveSpeedAt(shortDurationMin)) /
         (longDurationMin - shortDurationMin);
-      //   Bakken & Copeland's fast end is Daniels' E fast velocity for the
-      //   athlete (a Daniels-E backport, NOT a fixed CS constant); Cusick &
-      //   Sola's is the geometry's own fraction of CS. If the athlete's VDOT
-      //   cannot yield an E velocity, the backport falls back to this named
-      //   constant instead of a silent number.
-      const fastKmh = method === CUSICK_SOLA
-        ? geometry.fastCsFraction * csValue
-        : danielsZoneSpeed(idealVdot, 'easyFast') * (60 / 1000)
-          || ANDANTE_BAKKEN_FALLBACK_CS_FRACTION * csValue;
+      const fastKmh = geometry.fastCsFraction * csValue;
       return {
         speedKmh: fastKmh,
         longSpeedKmh: fastKmh + (longDurationMin - shortDurationMin) * sdcSlope,
@@ -1971,8 +2026,9 @@
       //   andante's fast end can sit below the plotted domain; the
       //   ramp clamps it onto the axis, so it is held above the greenYellow
       //   anchor to keep the ramp from inverting. The ellipse is clipped rather
-      //   than clamped, which is what the "inDomain" guard already does.
-      const safeGreen = Math.max(greenYellow, layout.andante.shortDurationMin);
+      //   than clamped, which is what the "inDomain" guard already does. A
+      //   null andante (degenerate LT1 bounds) lifts nothing.
+      const safeGreen = Math.max(greenYellow, layout.andante?.shortDurationMin ?? 0);
       return [
         { t: SDC.minMinutes, color: SDC_PALETTE.dangerRed },
         { t: tteMinutes - SDC_FREQUENCY_COLOR.cautionLead, color: SDC_PALETTE.cautionOrangeRed },
@@ -2638,10 +2694,10 @@
       });
 
       //   andante's tooltip reports its whole range (ideal weather, like the
-      //   plot it sits on): its two durations (for
-      //   Bakken & Copeland TTE and 1.5 x TTE, for Cusick & Sola 1.5 x TTE and
-      //   3 x TTE, for Daniels the easy span), the
-      //   speed range, and the SDC at both ends.
+      //   plot it sits on): its two durations (for Bakken & Copeland TTE and
+      //   1.5 x TTE, for Cusick & Sola 1.5 x TTE and 3 x TTE, for Daniels the
+      //   easy span), the LT1 estimate itself when the method supplies one
+      //   (the 'lt1' branch), the speed range, and the SDC at both ends.
       if (andanteEl && model.andante) {
         const andante = model.andante;
         const show = () => {
@@ -2654,9 +2710,12 @@
           tooltip.textContent = '';
           [
             ['Duration', `${secondsToMmSs(andante.shortDurationMin * 60)} ~ ${secondsToMmSs(andante.longDurationMin * 60)} min`],
+            andante.lt1Kmh !== undefined
+              ? ['LT1 (Hunter 2024)', formatSdcRate(andante.lt1Kmh, prefs)]
+              : null,
             ['Speed', `${formatSdcRate(andante.speedKmh, prefs)} ~ ${formatSdcRate(andante.longSpeedKmh, prefs)}`],
             ['Speed @ SDC', `${formatSdcRate(totalAt(andante.shortDurationMin), prefs)} ~ ${formatSdcRate(totalAt(andante.longDurationMin), prefs)}`]
-          ].forEach(([label, value]) => {
+          ].filter(row => row).forEach(([label, value]) => {
             const row = document.createElement('div');
             row.className = 'sdc-tooltip-row';
             const labelEl = document.createElement('span');
@@ -2712,14 +2771,22 @@
     // shows a plain-language message instead. The method chrome (labels,
     // toggle visibility) is written before any validity guard in
     // recalculate(), so no stale text survives a method switch.
+    // Unit-aware placeholder for range cells, shared by resetOutputFields and
+    // recalculate's andante null guard so a degenerate band degrades exactly
+    // like a fully degraded state.
+    function rangePlaceholderText() {
+      const { units, style } = getUnitPrefs();
+      return style === 'speed'
+        ? `${speedCore(NaN)} ~ ${speedCore(NaN)} ${speedLabel(units)}`
+        : `--:-- ~ --:-- /${unitLabel(units)}`;
+    }
+
     function resetOutputFields() {
       const { units, style } = getUnitPrefs();
       const pacePlaceholder = style === 'speed'
         ? formatSpeed(NaN, units)
         : `--:-- /${unitLabel(units)}`;
-      const rangePlaceholder = style === 'speed'
-        ? `${speedCore(NaN)} ~ ${speedCore(NaN)} ${speedLabel(units)}`
-        : `--:-- ~ --:-- /${unitLabel(units)}`;
+      const rangePlaceholder = rangePlaceholderText();
       const racePlaceholder = formatRaceLine(0, 5000);
 
       //   Every method's paced tempos get the placeholder; every row is cleared
@@ -2729,6 +2796,11 @@
         document.getElementById(tempoElementId('pace', tempo)).textContent = pacePlaceholder;
       });
       document.getElementById(tempoElementId('pace', 'andante')).textContent = rangePlaceholder;
+      // The andante subtitle is method-specific and only rewritten by the
+      // valid path, so it is cleared here too: a degraded state must not
+      // leave a stale "% of CS" line under the placeholder.
+      const andanteSub = document.getElementById('subAndante');
+      if (andanteSub) andanteSub.textContent = '';
 
       document.getElementById('pred5k').textContent = racePlaceholder;
       document.getElementById('pred10k').textContent = racePlaceholder;
@@ -2876,20 +2948,36 @@
         document.getElementById(tempoElementId('pace', row.tempo)).textContent =
           formatVelocity(circle.speedKmh * 1000 / 60, woHeatFactor);
       });
-      document.getElementById(tempoElementId('pace', ANDANTE_TEMPO.tempo)).textContent =
-        formatVelocityRange(model.andante.speedKmh * 1000 / 60, model.andante.longSpeedKmh * 1000 / 60, woHeatFactor);
+      // andante is the universal range, written separately from the point
+      // tempos. The 'lt1' branch can return null (a degenerate fast bound),
+      // so the row degrades to the shared range placeholder in that case.
+      const andantePaceEl = document.getElementById(tempoElementId('pace', ANDANTE_TEMPO.tempo));
+      if (model.andante) {
+        andantePaceEl.textContent =
+          formatVelocityRange(model.andante.speedKmh * 1000 / 60, model.andante.longSpeedKmh * 1000 / 60, woHeatFactor);
+      } else {
+        andantePaceEl.textContent = rangePlaceholderText();
+      }
 
-      // The andante speed is a range for the CS-based methods (Bakken &
-      // Copeland, Cusick & Sola), so its subtitle reports both ends as a
-      // percentage of CS (slow end first, matching the range's display order).
-      // The model returns the fractions directly: the workout factor cancels
-      // in a speed/CS ratio, so the subtitle is weather-free either way.
-      // Daniels' subtitle is VDOT-based and already set above.
-      if (andanteSubEl && method.andanteSource !== 'vdot' && model.cs > 0) {
-        const fastPct = (model.andante.fastCsFraction ?? model.andante.speedKmh / model.cs) * 100;
-        const slowPct = (model.andante.slowCsFraction ?? model.andante.longSpeedKmh / model.cs) * 100;
-        andanteSubEl.textContent =
-          `E-pace: ${Math.round(slowPct)}~${Math.round(fastPct)}% of CS`;
+      // The andante speed is a range for the CS-based methods, so its
+      // subtitle reports both ends as a percentage of CS (slow end first,
+      // matching the range's display order). The model returns the
+      // fractions directly: the workout factor cancels in a speed/CS
+      // ratio, so the subtitle is weather-free either way. The prefixes are
+      // per-source: Bakken & Copeland's fast end is the LT1_FROM_CS 90%
+      // prediction bound and its long end follows the curve to 1.5 x TTE;
+      // Cusick & Sola's is its power-level-derived CS band. Daniels'
+      // subtitle is VDOT-based and already set above.
+      if (andanteSubEl && method.andanteSource !== 'vdot') {
+        if (model.andante && model.cs > 0) {
+          const fastPct = (model.andante.fastCsFraction ?? model.andante.speedKmh / model.cs) * 100;
+          const slowPct = (model.andante.slowCsFraction ?? model.andante.longSpeedKmh / model.cs) * 100;
+          const prefix = method.andanteSource === 'lt1' ? '' : 'E-pace: ';
+          andanteSubEl.textContent =
+            `${prefix}${Math.round(slowPct)}~${Math.round(fastPct)}% of CS`;
+        } else {
+          andanteSubEl.textContent = '';
+        }
       }
 
       // 2. Race Time Estimates: read off the SDC as the constant pace held
