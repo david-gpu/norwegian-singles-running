@@ -791,49 +791,77 @@
     // =====================================================================
     // TRAINING METHODS AND THEIR PACE TARGETS
     // =====================================================================
-    //   Two training methods are modelled, each with its own section-2 paces
-    //   and its own section-4 circles, produced by one shared model
-    //   (buildTrainingModel) so the two sections can never disagree. Each
-    //   method owns its tempos, sources and display label; the two are
-    //   computed differently and are therefore not merged into one table.
-    //   TRAINING_METHODS is the single point of dispatch from the select.
+    //   Three training systems are modelled. Each owns its tempos, sources
+    //   and display label, and each produces its own section-2 paces and
+    //   section-4 circles from one shared model (buildTrainingModel), so the
+    //   two sections can never disagree. TRAINING_METHODS is the single point
+    //   of dispatch from the select; DEFAULT_TRAINING_METHOD is its default.
     //
-    //   * Bakken & Copeland: intensities are Daniels/VDOT race paces pegged
-    //     to each rep length by its race duration. Sources: Marius Bakken,
-    //     "The Norwegian Method Applied" and James Copeland, "Norwegian
-    //     Singles Method". The shortest session stays anchored at
-    //     SDC.prestissimoMinutes, keeping the 45s reps easier than the 3min
-    //     reps. The other circles, the 3/6/10-min intervals, are placed at
-    //     TTE: Copeland's Table 2.8 anchors their TiZ around TTE (the easy
-    //     ellipse likewise spans TTE to 1.5 x TTE, except Copeland's long
-    //     run, which is about 1.5 x TTE). Bakken's session durations are
-    //     deliberately not modelled, because his book and his online
-    //     calculator disagree by too much to pick a single value.
+    //   andante (easy running) is a tempo like the others: it has its own
+    //   section-2 row and its own SDC ellipse. The row's label is shared
+    //   (ANDANTE_TEMPO), but EACH SYSTEM COMPUTES ITS EASY PACE AND DURATION
+    //   ITS OWN WAY, from buildAndante: Bakken & Copeland and Cusick & Sola
+    //   take the CS branch with separate ANDANTE_GEOMETRY bands, and Daniels
+    //   takes the VDOT branch with its own E range. Each subsection below
+    //   states its system's andante rule; the ellipse geometry itself lives
+    //   in the ANDANTE_GEOMETRY comment.
     //
-    //   * Cusick & Sola: intensities are fractions of the aerobic component
-    //     CS. prestissimo is CS exactly and sits at the centre of intensive
-    //     arrow #2; the other three tempos are extensive-phase work, with
-    //     presto anchored at TTE (its position on the curve sets the shared
-    //     duration ratio for the circles). Sources: Tim Cusick's talk
-    //     https://www.youtube.com/watch?v=t9cMtn3pe8A and Javier Sola's
-    //     talk https://www.youtube.com/watch?v=06WUp51q6IM. The tempo labels
-    //     are provisional placeholders; the code tolerates a missing label
-    //     with a fallback.
+    //   -- Bakken & Copeland --
+    //   Norwegian sub-threshold training, with every pace taken from
+    //   Daniels/VDOT race pace rather than from CS. Each tempo is the race
+    //   pace of one race duration (row.raceMinutes), heat-adjusted:
+    //     prestissimo  25-min race pace  -> 45s / 15s Sub-Threshold
+    //     presto       60-min race pace  -> 3min / 60s Sub-Threshold
+    //     vivace       90-min race pace  -> 6min / 75s Sub-Threshold
+    //     allegro     150-min race pace  -> 10min / 2min Sub-Threshold
+    //   Speed is vdotVelocityForDuration(idealVdot, raceMinutes), divided by
+    //   the workout heat factor. The 45s circle is anchored at the fixed
+    //   SDC.prestissimoMinutes so the short reps stay easier than the 3min
+    //   reps; the 3/6/10-min circles sit at TTE, matching Copeland's Table 2.8
+    //   TiZ anchor around TTE. Bakken's session durations are deliberately not
+    //   modelled, because his book and his online calculator disagree by too
+    //   much to pick a single value.
+    //   andante: TTE to 1.5 x TTE (Copeland's long run is about 1.5 x TTE) at
+    //   a 0.79 x CS fast end, chosen to approximate Daniels' E band with CS as
+    //   the anchor (see ANDANTE_GEOMETRY.bakken).
+    //   Sources: Marius Bakken, "The Norwegian Method Applied"; James Copeland,
+    //   "Norwegian Singles Method".
     //
-    //   andante is NOT a method tempo: it has no entry in any method's tempos
-    //   list. What the methods DO share is only the section-2 row (its label
-    //   in ANDANTE_TEMPO) and the model's single andante object; the paces and
-    //   durations inside that object are resolved per source by buildAndante:
-    //     - Bakken & Copeland and Cusick & Sola take the CS branch, each with
-    //       its own ANDANTE_GEOMETRY band (Bakken: TTE to 1.5 x TTE at
-    //       0.79 x CS; Cusick & Sola: 1.5 x TTE to 3 x TTE at 56~75% of CS);
-    //     - Daniels takes the VDOT branch, its own E range and easy span.
-    //   andanteVisible shows the row and the SDC ellipse for a method; every
-    //   method shows it, Bakken & Copeland and Cusick & Sola because easy
-    //   running is a basic pace and Daniels because E is a first-class pace.
-    //   Cusick & Sola's easy/endurance level (56~75% of CS at 1.5~3 x TTE)
-    //   follows Cusick et al's power levels, which are advice for cyclists:
+    //   -- Cusick & Sola --
+    //   Power-duration training with intensities as fractions of critical
+    //   speed. prestissimo is CS exactly (the intensive aerobic phase) and its
+    //   circle sits at the centre of intensive arrow #2. presto, vivace and
+    //   allegro are the extensive phase at 0.95, 0.91 and 0.87 of CS, and each
+    //   circle sits at the curve duration for its speed scaled by one common
+    //   ratio, anchored so presto lands at TTE. Speed is speedFactor x CS (CS
+    //   is already workout-adjusted, so no further heat factor applies). The
+    //   extensive-phase labels are provisional placeholders; the code tolerates
+    //   a missing label with a fallback.
+    //   andante: 1.5 x TTE to 3 x TTE at 56~75% of CS (see
+    //   ANDANTE_GEOMETRY.cusick), following Cusick et al's easy/endurance power
+    //   level, which is advice for cyclists:
     //   https://www.trainingpeaks.com/blog/power-training-levels/
+    //   That level is applied as a plain fraction of CS velocity, the same way
+    //   this system's tempos are, not as a converted cycling model.
+    //   Sources: Tim Cusick's talk https://www.youtube.com/watch?v=t9cMtn3pe8A
+    //   and Javier Sola's talk https://www.youtube.com/watch?v=06WUp51q6IM.
+    //
+    //   -- Daniels --
+    //   VDOT-based training intensities, every pace from Daniels' own VDOT
+    //   model rather than from CS. Each tempo names the zone whose effort
+    //   fraction of VDOT velocity is its speed (see danielsZoneSpeed and
+    //   DANIELS_ZONE_EFFORT):
+    //     prestissimo  I  Interval   (VDOT x 0.975 through the VDOT quadratic)
+    //     presto       T  Threshold  (VDOT x 0.88 through the VDOT quadratic)
+    //     allegro      M  Marathon   (0.84 of VDOT velocity)
+    //   vivace is unused here; R and FR are intentionally omitted. Speed is the
+    //   zone velocity divided by the workout heat factor. The circles sit at
+    //   prescribed session lengths rather than exhaustion: I 4 min, T TTE and
+    //   M 60 min (DANIELS_INTERVAL_MIN, DANIELS_MARATHON_MIN), because
+    //   training is not run to exhaustion.
+    //   andante: Daniels' E pace, the easy-run range (DANIELS_EASY_FAST_EFFORT
+    //   and DANIELS_EASY_SLOW_EFFORT of VDOT velocity) over TTE to 1.5 x TTE.
+    //   Reference: Jack Daniels, "Daniels' Running Formula", 4th edition (2021).
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
       andanteVisible: true,
@@ -845,8 +873,9 @@
       ]
     };
 
-    // Cusick & Sola tempos: speedFactor is the fraction of CS each tempo runs
-    // at; labels are provisional placeholders.
+    // Cusick & Sola tempos (see the Cusick & Sola subsection above):
+    // speedFactor is the fraction of CS each tempo runs at; the prestissimo
+    // label is the intensive phase and the rest are provisional placeholders.
     const CUSICK_SOLA = {
       label: 'Cusick & Sola',
       phaseArrows: true,
@@ -859,13 +888,13 @@
       ]
     };
 
-    //   Daniels: every speed comes from Daniels' own VDOT model, not from CS.
-    //   Each tempo names the zone whose fixed percentage of VDOT velocity is
-    //   its speed (see danielsZoneSpeed); the SDC then gives it a duration
-    //   exactly as it does for Bakken. I takes prestissimo, T takes presto, M
-    //   takes allegro, and vivace is not part of this model (R and FR are
-    //   intentionally omitted). andanteSource is 'vdot' so buildAndante ranges
-    //   E off Daniels, and andanteVisible shows that row.
+    //   Daniels (see the Daniels subsection above): every speed comes from
+    //   Daniels' own VDOT model, not from CS. Each tempo names the zone whose
+    //   effort fraction of VDOT velocity is its speed (see danielsZoneSpeed).
+    //   I takes prestissimo, T takes presto, M takes allegro, and vivace is not
+    //   part of this model (R and FR are intentionally omitted).
+    //   andanteSource is 'vdot' so buildAndante computes Daniels' E pace and
+    //   easy span from VDOT, and andanteVisible shows that row.
     const DANIELS = {
       label: 'Daniels',
       andanteSource: 'vdot',
@@ -877,8 +906,10 @@
       ]
     };
 
-    // The universal easy tempo; this descriptor only names it for the
-    // section-2 row (the maths lives in buildAndante, see the spec above).
+    //   The shared easy-row descriptor: it only names the andante row's label.
+    //   Each training system computes its easy runs separately in buildAndante
+    //   (the three subsections above list each system's rule; the CS-branch
+    //   geometry lives in ANDANTE_GEOMETRY).
     const ANDANTE_TEMPO = { tempo: 'andante', label: 'Easy / recovery' };
 
     const TRAINING_METHODS = {
