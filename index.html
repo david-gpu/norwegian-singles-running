@@ -820,14 +820,20 @@
     //     are provisional placeholders; the code tolerates a missing label
     //     with a fallback.
     //
-    //   andante is NOT a method tempo. All three methods share the universal
-    //   easy tempo: the row and the model's andante object are common, and the
-    //   speed comes from buildAndante. Bakken & Copeland and Cusick & Sola use
-    //   the same CS-based computation (and thereby the same label and
-    //   subtitle); Daniels supplies its own VDOT-based rules. andanteVisible
-    //   shows the row and the SDC ellipse; every method shows it, Bakken &
-    //   Copeland and Cusick & Sola because easy running is a basic pace and
-    //   Daniels because E is a first-class pace.
+    //   andante is NOT a method tempo: it has no entry in any method's tempos
+    //   list. What the methods DO share is only the section-2 row (its label
+    //   in ANDANTE_TEMPO) and the model's single andante object; the paces and
+    //   durations inside that object are resolved per source by buildAndante:
+    //     - Bakken & Copeland and Cusick & Sola take the CS branch, each with
+    //       its own ANDANTE_GEOMETRY band (Bakken: TTE to 1.5 x TTE at
+    //       0.79 x CS; Cusick & Sola: 1.5 x TTE to 3 x TTE at 56~75% of CS);
+    //     - Daniels takes the VDOT branch, its own E range and easy span.
+    //   andanteVisible shows the row and the SDC ellipse for a method; every
+    //   method shows it, Bakken & Copeland and Cusick & Sola because easy
+    //   running is a basic pace and Daniels because E is a first-class pace.
+    //   Cusick & Sola's easy/endurance level (56~75% of CS at 1.5~3 x TTE)
+    //   follows Cusick et al's power levels, which are advice for cyclists:
+    //   https://www.trainingpeaks.com/blog/power-training-levels/
     const BAKKEN_COPELAND = {
       label: 'Bakken & Copeland',
       andanteVisible: true,
@@ -1377,18 +1383,6 @@
       arrow2LeftOffsetMinutes: 15,
       arrow2RightOffsetMinutes: 20,
       arrow2TipMultiplier: 1.5,
-      //   Bakken & Copeland's easy band spans TTE to 1.5 x TTE. Its left corner
-      //   is (TTE, andanteLeftCsFraction x CS); its right corner keeps that
-      //   speed minus the curve's drop over the span, so the long axis is
-      //   parallel to the SDC's post-TTE branch. The left corner is the FASTER
-      //   end (the curve falls to the right), so the fraction is set near the
-      //   fast end of Daniels' E band to approximate it with CS as the anchor:
-      //   Daniels' 62~79% of VDOT speed works out to ~67~86% of CS, and a
-      //   single parallel slope cannot span that full width, so 0.79 centres
-      //   the ellipse on Daniels' E rather than copying its slow 67% end.
-      //   Cusick & Sola reuse this value so their easy pace matches Bakken's.
-      andanteLongTteFactor: 1.5,
-      andanteLeftCsFraction: 0.79,
       //   The minor axis, a cosmetic thickness in pixels drawn perpendicular to
       //   the long axis (so it is weather- and CS-independent): deliberately
       //   slim, so the long axis reads clearly as a narrow easy-run band.
@@ -1403,6 +1397,34 @@
       paceTicksSecondsPerKm: [1200, 900, 720, 600, 480, 360, 300, 270, 240, 210, 180],
       paceTicksSecondsPerMile: [2400, 1800, 1500, 1260, 1080, 900, 810, 720, 660, 600, 540, 480, 420, 380, 340, 305, 275, 250, 225, 205, 185],
       paceTickMinGapPx: 18
+    };
+
+    //   The easy band's geometry, per CS-based source. Every band is drawn
+    //   corner-to-corner, parallel to the SDC's post-TTE branch: its left
+    //   (short) corner is (shortTteFactor x TTE, fastCsFraction x CS) and its
+    //   right (long) corner keeps that speed plus the curve's own drop over
+    //   the span. The curve falls past TTE, so the short corner is the FASTER
+    //   end and the long corner the slower one.
+    //
+    //   * Bakken & Copeland run TTE to 1.5 x TTE. The left corner's fraction is
+    //     set near the fast end of Daniels' E band to approximate it with CS as
+    //     the anchor: Daniels' 62~79% of VDOT speed works out to ~67~86% of CS,
+    //     and a single parallel slope cannot span that full width, so 0.79
+    //     centres the ellipse on Daniels' E rather than copying its slow 67%.
+    //
+    //   * Cusick & Sola run 1.5 x TTE to 3 x TTE at 56~75% of CS, matching
+    //     Cusick et al's easy / endurance level (power advice for cyclists;
+    //     https://www.trainingpeaks.com/blog/power-training-levels/). The power
+    //     percentage is transferred to CS as a plain fraction of CS velocity,
+    //     exactly as this method's tempo speedFactors already are, rather than
+    //     converted into a cycling-equivalent velocity: an extra conversion
+    //     would be a considered modelling choice, not this paper's directive.
+    //     The span is centred on TTE because the 56~75% band is a power level
+    //     centred there; keeping the safe-green anchor near TTE also stops the
+    //     frequency ramp's green stretch from collapsing.
+    const ANDANTE_GEOMETRY = {
+      bakken: { shortTteFactor: 1.0, longTteFactor: 1.5, fastCsFraction: 0.79 },
+      cusick: { shortTteFactor: 1.5, longTteFactor: 3.0, fastCsFraction: 0.75 }
     };
 
     //   The red-to-amber turn of the frequency colours is the intensive phase's
@@ -1696,8 +1718,9 @@
     //   and there is no shared function with per-flag branching.
     //   andante is NOT part of the tempo loop: it is computed once from CS and
     //   the athlete parameters by buildAndante, whose range ends differ by
-    //   method (Daniels use its E range; Bakken & Copeland and Cusick & Sola
-    //   share TTE and 1.5 x TTE on the curve).
+    //   method (Daniels use its E range; Bakken & Copeland run TTE to
+    //   1.5 x TTE, Cusick & Sola 1.5 x TTE to 3 x TTE, each from its own
+    //   ANDANTE_GEOMETRY band).
     //   The inputs are section 4's D'/TTE/decay; the layout (circles, phase
     //   arrows) follows the selected training method.
     function buildTrainingModel({ idealTtSec, ttDistanceMeters, idealVdot, woHeatFactor, method }) {
@@ -1793,18 +1816,20 @@
     //       band (TTE..1.5 x TTE), since Daniels' E is a speed range, not a
     //       multiple of marathon-pace duration.
     //     - Every other method (Bakken & Copeland, Cusick & Sola): easy running
-    //       lasts TTE to 1.5 x TTE. The ellipse's long axis runs
-    //       corner-to-corner: its left corner is (TTE, andanteLeftCsFraction x
-    //       CS), and its right corner (1.5 x TTE) keeps that speed minus the
-    //       curve's own drop over the span, so the axis is parallel to the
-    //       SDC's post-TTE branch. The minor axis is a constant pixel thickness
-    //       (see SDC.andanteEllipseHalfWidth). Cusick & Sola share this
-    //       computation verbatim, so their easy pace, label and subtitle are
-    //       exactly Bakken & Copeland's.
+    //       is drawn from ANDANTE_GEOMETRY, which gives each source its own
+    //       duration span and speed band. The ellipse's long axis runs
+    //       corner-to-corner: its left (short) corner is
+    //       (shortTteFactor x TTE, fastCsFraction x CS), and its right (long)
+    //       corner keeps that speed plus the curve's own drop over the span,
+    //       so the axis is parallel to the SDC's post-TTE branch. Bakken &
+    //       Copeland run TTE to 1.5 x TTE at 0.79 x CS; Cusick & Sola run
+    //       1.5 x TTE to 3 x TTE at 56~75% of CS (see ANDANTE_GEOMETRY). The
+    //       minor axis is a constant pixel thickness (see
+    //       SDC.andanteEllipseHalfWidth).
     //   speedKmh is the fast (higher-velocity) end and longSpeedKmh the slow
     //   end, matching formatVelocityRange's fast/slow argument order. For the
-    //   CS branch the left corner (at TTE) is the fast end, because the curve
-    //   falls past TTE.
+    //   CS branch the short corner is the fast end, because the curve falls
+    //   past TTE.
     function buildAndante(csValue, inputs, circles, method, idealVdot, woHeatFactor) {
       if (method && method.andanteSource === 'vdot') {
         const fastKmh = danielsZoneSpeed(idealVdot, 'easyFast') * (60 / 1000) / woHeatFactor;
@@ -1817,18 +1842,20 @@
         };
       }
 
+      const geometry = method === CUSICK_SOLA ? ANDANTE_GEOMETRY.cusick : ANDANTE_GEOMETRY.bakken;
       const curveSpeedAt = t => sdcSpeedAt(
         t, csValue, inputs.dPrimeMeters, inputs.tteMinutes, inputs.decayFraction);
-      const shortDurationMin = inputs.tteMinutes;
-      const longDurationMin = SDC.andanteLongTteFactor * inputs.tteMinutes;
-      //   The long axis runs corner-to-corner: the left corner sits at
-      //   (TTE, andanteLeftCsFraction x CS), and the right corner keeps that speed plus the
-      //   curve's own drop over the span, so the axis is parallel to the
-      //   SDC's post-TTE branch. The curve falls past TTE, so the left corner
-      //   is the faster end and the right corner the slower one.
+      const shortDurationMin = geometry.shortTteFactor * inputs.tteMinutes;
+      const longDurationMin = geometry.longTteFactor * inputs.tteMinutes;
+      //   The long axis runs corner-to-corner: the short corner sits at
+      //   (shortTteFactor x TTE, fastCsFraction x CS), and the long corner
+      //   keeps that speed plus the curve's own drop over the span, so the
+      //   axis is parallel to the SDC's post-TTE branch. The curve falls past
+      //   TTE, so the short corner is the faster end and the long corner the
+      //   slower one.
       const sdcSlope = (curveSpeedAt(longDurationMin) - curveSpeedAt(shortDurationMin)) /
         (longDurationMin - shortDurationMin);
-      const speedKmh = SDC.andanteLeftCsFraction * csValue;
+      const speedKmh = geometry.fastCsFraction * csValue;
       return {
         speedKmh,
         longSpeedKmh: speedKmh + (longDurationMin - shortDurationMin) * sdcSlope,
@@ -2286,9 +2313,10 @@
 
       //   andante: the easy tempo, drawn as a slanted ellipse whose long axis
       //   runs corner-to-corner between its two range ends (specified in
-      //   buildAndante). For Bakken & Copeland and Cusick & Sola the left
-      //   corner is (TTE, andanteLeftCsFraction x CS) and the right corner
-      //   (1.5 x TTE) is placed parallel to the SDC; for Daniels the ends are
+      //   buildAndante). For Bakken & Copeland and Cusick & Sola the short
+      //   corner is (ANDANTE_GEOMETRY shortTteFactor x TTE, fastCsFraction x
+      //   CS) and the long corner (longTteFactor x TTE) is placed parallel to
+      //   the SDC; for Daniels the ends are
       //   the E range. Either way the tilt matches the curve's post-TTE
       //   inclination. The minor axis is a constant pixel thickness, drawn
       //   perpendicular to the long axis. It sits over the curve and under the
@@ -2542,7 +2570,8 @@
       });
 
       //   andante's tooltip reports its whole range: its two durations (for
-      //   Bakken & Copeland TTE and 1.5 x TTE, for Daniels the easy span), the
+      //   Bakken & Copeland TTE and 1.5 x TTE, for Cusick & Sola 1.5 x TTE and
+      //   3 x TTE, for Daniels the easy span), the
       //   speed range, and the SDC at both ends.
       if (andanteEl && model.andante) {
         const andante = model.andante;
